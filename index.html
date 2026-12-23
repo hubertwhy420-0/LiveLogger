@@ -1123,30 +1123,61 @@
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               <span class="hidden sm:inline">Clear</span>
             </button>
-            <div class="flex items-center bg-slate-900 p-0.5 rounded-xl gap-0.5 border border-slate-800">
-              <button type="button" id="mbBothRotCCWBtn" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 flex items-center justify-center transition" title="Rotate Both Sides -1">
-                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-              </button>
-              <button type="button" id="mbBothRotCWBtn" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 flex items-center justify-center transition" title="Rotate Both Sides +1">
-                <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
-              </button>
-            </div>
+
                         <button type="button" id="mbResetBtn" class="px-2.5 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 border border-rose-400/40 text-rose-200 text-xs font-bold flex items-center gap-1 transition" title="Reset Positions to Selected Rotation">
               <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
               <span class="hidden sm:inline">Reset</span>
+            </button>
+            <button type="button" id="mbFullscreenBtn" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center transition" title="Toggle Fullscreen Court">
+              <i id="mbFullscreenIcon" data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
             </button>
           </div>
         </div>
 
         <!-- 3-Column Full-Court Draft Space (Maximizes court on narrow/vertical screens) -->
-        <div class="grid grid-cols-1 lg:grid-cols-[175px_1fr_175px] gap-1.5 sm:gap-2.5 items-stretch flex-1 min-h-0">
+        <div id="mbDraftGrid" class="grid grid-cols-1 lg:grid-cols-[175px_1fr_175px] gap-1.5 sm:gap-2.5 items-stretch flex-1 min-h-0">
           <!-- Center Full-Court SVG Whiteboard (Full width & height priority on vertical screens) -->
-          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-1 sm:p-2 flex items-center justify-center min-h-[54dvh] lg:min-h-0 flex-1 order-1 lg:order-2">
-            <svg id="matchboardSvg" viewBox="0 0 480 860" class="w-auto h-full max-w-full max-h-[calc(100dvh-160px)] lg:max-h-[calc(100dvh-145px)] rounded-xl select-none touch-none shadow-inner"></svg>
+          <div id="mbCourtCard" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-1 sm:p-2 flex items-stretch justify-center gap-1.5 min-h-[54dvh] lg:min-h-0 flex-1 order-1 lg:order-2">
+            <div class="flex-1 flex items-center justify-center min-w-0">
+              <svg id="matchboardSvg" viewBox="0 0 480 860" class="w-auto h-full max-w-full max-h-[calc(100dvh-160px)] lg:max-h-[calc(100dvh-145px)] rounded-xl select-none touch-none shadow-inner"></svg>
+            </div>
+            <!-- Vertical side rotation rail beside court: Away top / Both middle / Home bottom -->
+            <div class="flex flex-col items-center justify-between py-6 sm:py-10 shrink-0 w-10 sm:w-11">
+              <!-- AWAY side rotate -->
+              <div class="flex flex-col items-center gap-1 bg-rose-500/10 border border-rose-400/35 rounded-xl p-1">
+                <span class="text-[8px] font-extrabold text-rose-400 leading-none">A</span>
+                <button type="button" id="mbAwayRotCWBtn" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-600 text-rose-200 hover:text-white flex items-center justify-center transition" title="Away Rotate +1 (Clockwise)">
+                  <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" id="mbAwayRotCCWBtn" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-600 text-rose-200 hover:text-white flex items-center justify-center transition" title="Away Rotate -1 (Counter-Clockwise)">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+              <!-- BOTH sides rotate (at net line) -->
+              <div class="flex flex-col items-center gap-1 bg-slate-800/90 border border-slate-600/80 rounded-xl p-1 shadow-md">
+                <span class="text-[7px] font-extrabold text-slate-300 leading-none tracking-tight">ALL</span>
+                <button type="button" id="mbBothRotCWBtn" class="w-7 h-7 rounded-lg bg-slate-900 hover:bg-amber-500 text-amber-300 hover:text-slate-950 flex items-center justify-center transition" title="Rotate Both +1 (Clockwise)">
+                  <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" id="mbBothRotCCWBtn" class="w-7 h-7 rounded-lg bg-slate-900 hover:bg-amber-500 text-amber-300 hover:text-slate-950 flex items-center justify-center transition" title="Rotate Both -1 (Counter-Clockwise)">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+              <!-- HOME side rotate -->
+              <div class="flex flex-col items-center gap-1 bg-sky-500/10 border border-sky-400/35 rounded-xl p-1">
+                <span class="text-[8px] font-extrabold text-sky-400 leading-none">H</span>
+                <button type="button" id="mbHomeRotCWBtn" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sky-600 text-sky-200 hover:text-white flex items-center justify-center transition" title="Home Rotate +1 (Clockwise)">
+                  <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" id="mbHomeRotCCWBtn" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sky-600 text-sky-200 hover:text-white flex items-center justify-center transition" title="Home Rotate -1 (Counter-Clockwise)">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
           </div>
 
           <!-- Compact Edge Controls Wrapper on Narrow/Vertical Screens (side-by-side edges under court) -->
-          <div class="grid grid-cols-2 gap-1.5 lg:contents order-2 lg:order-none">
+          <div id="mbSidePanels" class="grid grid-cols-2 gap-1.5 lg:contents order-2 lg:order-none">
             <!-- HOME (Bottom) Collapsible Controls -->
             <div class="bg-white rounded-xl sm:rounded-2xl border border-slate-200/80 shadow-sm p-1.5 sm:p-2.5 flex flex-col gap-1.5 lg:order-1 max-h-[30dvh] lg:max-h-none overflow-y-auto no-scrollbar">
               <div class="flex items-center justify-between px-0.5">
@@ -1165,11 +1196,7 @@
               <details class="mb-collapse bg-slate-900/70 border border-slate-800 rounded-lg px-2 py-1" open>
                 <summary class="flex items-center justify-between text-[9px] font-bold uppercase tracking-wider text-slate-300">
                   <span>Rotation</span>
-                  <div class="flex items-center gap-1" onclick="event.stopPropagation()">
-                    <button type="button" id="mbHomeRotCCWBtn" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] font-bold text-slate-300 transition">-1</button>
-                    <button type="button" id="mbHomeRotCWBtn" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] font-bold text-slate-300 transition">+1</button>
-                    <i data-lucide="chevron-down" class="mb-chev w-3 h-3 text-slate-400"></i>
-                  </div>
+<i data-lucide="chevron-down" class="mb-chev w-3 h-3 text-slate-400"></i>
                 </summary>
                 <div id="mbHomeRotGrid" class="grid grid-cols-3 gap-1 pt-1.5 pb-0.5"></div>
               </details>
@@ -1201,11 +1228,7 @@
               <details class="mb-collapse bg-slate-900/70 border border-slate-800 rounded-lg px-2 py-1" open>
                 <summary class="flex items-center justify-between text-[9px] font-bold uppercase tracking-wider text-slate-300">
                   <span>Rotation</span>
-                  <div class="flex items-center gap-1" onclick="event.stopPropagation()">
-                    <button type="button" id="mbAwayRotCCWBtn" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] font-bold text-slate-300 transition">-1</button>
-                    <button type="button" id="mbAwayRotCWBtn" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] font-bold text-slate-300 transition">+1</button>
-                    <i data-lucide="chevron-down" class="mb-chev w-3 h-3 text-slate-400"></i>
-                  </div>
+<i data-lucide="chevron-down" class="mb-chev w-3 h-3 text-slate-400"></i>
                 </summary>
                 <div id="mbAwayRotGrid" class="grid grid-cols-3 gap-1 pt-1.5 pb-0.5"></div>
               </details>
@@ -7249,6 +7272,7 @@
 
         const mb = {
           tool: 'move', // 'move' | 'pen' | 'erase'
+          fullscreen: false,
           color: '#ffffff',
           homeFormId: null,
           awayFormId: null,
@@ -7645,7 +7669,42 @@
         document.getElementById('mbAwayRotCWBtn')?.addEventListener('click', () => {
           pushMbUndo(); rotateMbSide('away', 1); renderControls(); renderTokens();
         });
-        document.getElementById('mbBackBtn')?.addEventListener('click', () => switchTab('home'));
+        function applyMbFullscreen(on) {
+          mb.fullscreen = !!on;
+          const hdr = document.querySelector('header');
+          const grid = document.getElementById('mbDraftGrid');
+          const panels = document.getElementById('mbSidePanels');
+          const svg = document.getElementById('matchboardSvg');
+          const fsBtn = document.getElementById('mbFullscreenBtn');
+          const fsIcon = document.getElementById('mbFullscreenIcon');
+
+          if (hdr) hdr.classList.toggle('hidden', mb.fullscreen);
+          if (panels) panels.classList.toggle('hidden', mb.fullscreen);
+          if (grid) {
+            grid.className = mb.fullscreen
+              ? 'grid grid-cols-1 gap-1.5 items-stretch flex-1 min-h-0'
+              : 'grid grid-cols-1 lg:grid-cols-[175px_1fr_175px] gap-1.5 sm:gap-2.5 items-stretch flex-1 min-h-0';
+          }
+          if (svg) {
+            svg.className = mb.fullscreen
+              ? 'w-auto h-full max-w-full max-h-[calc(100dvh-76px)] rounded-xl select-none touch-none shadow-inner'
+              : 'w-auto h-full max-w-full max-h-[calc(100dvh-160px)] lg:max-h-[calc(100dvh-145px)] rounded-xl select-none touch-none shadow-inner';
+          }
+          if (fsBtn) {
+            fsBtn.className = mb.fullscreen
+              ? 'p-2 rounded-xl bg-sky-600 hover:bg-sky-500 border border-sky-400 text-white flex items-center justify-center transition'
+              : 'p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center transition';
+          }
+          if (fsIcon) {
+            fsIcon.setAttribute('data-lucide', mb.fullscreen ? 'minimize-2' : 'maximize-2');
+            if (window.lucide) lucide.createIcons();
+          }
+        }
+        document.getElementById('mbFullscreenBtn')?.addEventListener('click', () => applyMbFullscreen(!mb.fullscreen));
+        document.getElementById('mbBackBtn')?.addEventListener('click', () => {
+          if (mb.fullscreen) applyMbFullscreen(false);
+          switchTab('home');
+        });
         document.getElementById('mbToolMoveBtn')?.addEventListener('click', () => { mb.tool = 'move'; renderControls(); renderTokens(); });
         document.getElementById('mbToolPenBtn')?.addEventListener('click', () => { mb.tool = 'pen'; renderControls(); renderTokens(); });
         document.getElementById('mbToolEraseBtn')?.addEventListener('click', () => { mb.tool = 'erase'; renderControls(); renderTokens(); });
