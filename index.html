@@ -301,6 +301,20 @@
       transform-box: fill-box;
       transform-origin: center;
     }
+    @keyframes posPillPop {
+      0% { transform: scale(0.88); }
+      60% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+    .pos-pill-btn {
+      transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, color 160ms ease, box-shadow 180ms ease, border-color 180ms ease;
+    }
+    .pos-pill-btn:active {
+      transform: scale(0.91);
+    }
+    .pos-pill-btn.is-pop {
+      animation: posPillPop 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
     .bench-chip {
       flex: 0 0 auto;
       width: clamp(40px, 4.4vw, 48px);
@@ -602,12 +616,7 @@
         </button>
       </div>
 
-      <!-- Home Top-Right Save All to GitHub Button -->
-      <button type="button" id="homeSaveAllBtn" class="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/90 shadow-sm text-xs font-bold text-white flex items-center gap-1.5 transition" title="Save Matches, Rotations &amp; Rosters to GitHub">
-        <i data-lucide="github" class="w-3.5 h-3.5 text-sky-400"></i>
-        <span class="hidden sm:inline">Save All</span>
-        <span id="ghDotHome" class="w-2 h-2 rounded-full bg-slate-500"></span>
-      </button>
+
     </div>
   </header>
 
@@ -815,11 +824,17 @@
       <!-- VIEW 4: NEW MATCH SETUP -->
       <section id="viewNewMatch" class="anim-modal-bg fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/55 backdrop-blur-md p-3 sm:p-4">
         <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-200/80 shadow-xl p-6 flex flex-col gap-5">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400">
-              <i data-lucide="play-circle" class="w-5 h-5"></i>
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400">
+                <i data-lucide="play-circle" class="w-5 h-5"></i>
+              </div>
+              <h2 class="text-lg font-extrabold text-white">New Match</h2>
             </div>
-            <h2 class="text-lg font-extrabold text-white">New Match</h2>
+            <button type="button" id="nmBackBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold flex items-center gap-1.5 transition">
+              <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+              <span>Back</span>
+            </button>
           </div>
 
           <div class="flex flex-col gap-1.5">
@@ -1109,9 +1124,15 @@
   <!-- PRE-SET SETUP MODAL -->
   <div id="preSetModal" class="anim-modal-bg fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/55 backdrop-blur-md p-3 sm:p-4">
     <div class="bg-white rounded-2xl shadow-2xl border border-slate-700 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
-        <h2 id="psModalTitle" class="text-base font-extrabold text-white">Set 1 Setup</h2>
-        <span class="text-[11px] font-bold text-slate-400">First 6 · Formations · Liberos</span>
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <button type="button" id="psBackBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold flex items-center gap-1 transition">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+            <span>Back</span>
+          </button>
+          <h2 id="psModalTitle" class="text-base font-extrabold text-white">Set 1 Setup</h2>
+        </div>
+        <span class="text-[11px] font-bold text-slate-400 hidden sm:inline">First 6 · Formations · Liberos</span>
       </div>
       <div class="p-4 sm:p-5 overflow-y-auto flex flex-col gap-4">
         <!-- First Serve -->
@@ -1336,7 +1357,7 @@
       const POSITIONS = ['S', 'OH', 'OP', 'MB', 'L', 'SS'];
 
       function getPlayerPositions(p) {
-        if (!p) return ['OH'];
+        if (!p) return [];
         const list = Array.isArray(p.positions)
           ? p.positions.filter(x => POSITIONS.includes(x))
           : [];
@@ -1347,6 +1368,9 @@
         } else if (unique.length > 0) {
           p.pos = unique[0];
           p.positions = unique;
+        } else if (p.pos === '') {
+          // Explicitly cleared while user is re-selecting positions
+          p.positions = [];
         } else {
           p.pos = 'OH';
           p.positions = ['OH'];
@@ -1359,14 +1383,15 @@
         const arr = [...getPlayerPositions(p)];
         const idx = arr.indexOf(pos);
         if (idx >= 0) {
-          if (arr.length <= 1) return; // keep at least one position
+          // Allow deselecting any position (including the default / last one!)
           arr.splice(idx, 1);
           p.positions = arr;
-          p.pos = arr[0]; // first remaining becomes default
+          p.pos = arr.length > 0 ? arr[0] : '';
         } else {
+          // First clicked becomes default (index 0); subsequent clicks append
           arr.push(pos);
           p.positions = arr;
-          p.pos = arr[0]; // first selected stays default
+          p.pos = arr[0];
         }
       }
 
@@ -1694,22 +1719,13 @@
       }
 
       function buildDefault14Players() {
-        return [
-          { id: 'p1',  number: '1',  pos: 'S',  name: 'Alex' },
-          { id: 'p2',  number: '7',  pos: 'OH', name: 'Marcus' },
-          { id: 'p3',  number: '12', pos: 'MB', name: 'Kai' },
-          { id: 'p4',  number: '15', pos: 'OP', name: 'Devon' },
-          { id: 'p5',  number: '4',  pos: 'OH', name: 'Leo' },
-          { id: 'p6',  number: '9',  pos: 'MB', name: 'Jules' },
-          { id: 'p7',  number: '18', pos: 'L',  name: 'Sam' },
-          { id: 'p8',  number: '2',  pos: 'S',  name: 'Player 8' },
-          { id: 'p9',  number: '3',  pos: 'OH', name: 'Player 9' },
-          { id: 'p10', number: '5',  pos: 'OH', name: 'Player 10' },
-          { id: 'p11', number: '8',  pos: 'MB', name: 'Player 11' },
-          { id: 'p12', number: '11', pos: 'OP', name: 'Player 12' },
-          { id: 'p13', number: '14', pos: 'L',  name: 'Player 13' },
-          { id: 'p14', number: '16', pos: 'SS', name: 'Player 14' }
-        ];
+        return Array.from({ length: 14 }, (_, i) => ({
+          id: 'p' + (i + 1),
+          number: String(i + 1),
+          pos: '',
+          positions: [],
+          name: ''
+        }));
       }
 
       // Normalize any legacy object roster into an array of player objects
@@ -3011,7 +3027,9 @@
         if (window.lucide) lucide.createIcons();
       }
 
-      function renderRosterEditPage() {
+      function renderRosterEditPage(opts = {}) {
+        const doAnimate = !!opts.animate;
+        const popKey = opts.popKey || null;
         const r = state.savedRosters[state.editingRosterId] || Object.values(state.savedRosters)[0];
         if (!r) return;
         if (!Array.isArray(r.list)) r.list = buildDefault14Players();
@@ -3032,8 +3050,8 @@
 
         r.list.forEach((p, idx) => {
           const row = document.createElement('div');
-          row.style.animationDelay = `${Math.min(idx * 22, 240)}ms`;
-          row.className = 'stagger-in flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-sm';
+          if (doAnimate) row.style.animationDelay = `${Math.min(idx * 22, 240)}ms`;
+          row.className = `${doAnimate ? 'stagger-in ' : ''}flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-sm`;
 
           // Jersey # (no leftmost position marker!)
           const numIn = document.createElement('input');
@@ -3066,7 +3084,8 @@
             pb.innerHTML = isDefault
               ? `<span>${pos}</span><span class="ml-0.5 text-[8px] text-amber-200 leading-none">★</span>`
               : pos;
-            pb.className = `px-1.5 py-1 rounded-md text-[10px] font-bold transition flex items-center ${
+            const isPop = popKey === `${p.id}_${pos}`;
+            pb.className = `pos-pill-btn ${isPop ? 'is-pop ' : ''}px-1.5 py-1 rounded-md text-[10px] font-bold flex items-center ${
               isDefault
                 ? 'bg-sky-500 text-white shadow-sm ring-1 ring-sky-300/70'
                 : isSecondary
@@ -3077,7 +3096,7 @@
               togglePlayerPosition(p, pos);
               if (isActive) state.roster = mapListToCourtRoster(r.list);
               savePersistent();
-              renderRosterEditPage();
+              renderRosterEditPage({ animate: false, popKey: `${p.id}_${pos}` });
               renderLive();
             });
             posGroup.appendChild(pb);
@@ -3527,7 +3546,7 @@
         if (isFolders) renderFormationList();
         else if (isEditing) renderEditor();
         else if (isRosters) renderRostersPage();
-        else if (isRosterEdit) renderRosterEditPage();
+        else if (isRosterEdit) renderRosterEditPage({ animate: true });
         else if (isNewMatch) {
           if (!ML.homeAll.length) {
             ML.homeAll = JSON.parse(JSON.stringify(getRosterList(ML.homeRosterId)));
@@ -4123,6 +4142,18 @@
           picker.appendChild(b);
         });
       }
+
+      document.getElementById('nmBackBtn')?.addEventListener('click', () => {
+        switchTab('home');
+      });
+
+      document.getElementById('psBackBtn')?.addEventListener('click', () => {
+        const pm = document.getElementById('preSetModal');
+        if (pm) { pm.classList.add('hidden'); pm.classList.remove('flex'); }
+        if (!ML.isActive && ML.setNum === 1) {
+          switchTab('new_match');
+        }
+      });
 
       document.getElementById('nmBeginBtn')?.addEventListener('click', () => {
         const nm = document.getElementById('nmNameInput').value.trim();
