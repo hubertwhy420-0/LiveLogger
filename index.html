@@ -1635,15 +1635,15 @@
       const STATES = [
         { id: 'neutral_def', label: 'Neutral Def',    short: 'Neutral',  color: 'slate' },
         { id: 'reception',   label: 'Reception',      short: 'Rec',      color: 'sky' },
-        { id: 'sideout',     label: 'Offensive (SO)', short: 'Offense',  color: 'indigo' },
-        { id: 'def_oh',      label: 'Def: OH (P4)',   short: 'Def OH',   color: 'amber' },
-        { id: 'def_mb',      label: 'Def: MB (P3)',   short: 'Def MB',   color: 'emerald' },
-        { id: 'def_op',      label: 'Def: OP (P2)',   short: 'Def OP',   color: 'rose' },
-        { id: 'def_pipe',    label: 'Def: Pipe',      short: 'Def Pipe', color: 'violet' },
-        { id: 'oos_oh',      label: 'OOS Cover: OH (Fr)', short: 'OOS OH',    color: 'cyan' },
-        { id: 'oos_ohbr',    label: 'OOS Cover: OH (Br)', short: 'OOS Bk OH', color: 'teal' },
-        { id: 'oos_op',      label: 'OOS Cover: OP',      short: 'OOS OP',    color: 'orange' },
-        { id: 'setter_first', label: 'Setter 1st',        short: 'S 1st',     color: 'pink' }
+        { id: 'sideout',      label: 'Offensive (SO)',     short: 'Offense',   color: 'indigo' },
+        { id: 'setter_first', label: 'Setter 1st (Alt Off)', short: 'S 1st',   color: 'pink' },
+        { id: 'def_oh',       label: 'Def: OH (P4)',       short: 'Def OH',    color: 'amber' },
+        { id: 'def_mb',       label: 'Def: MB (P3)',       short: 'Def MB',    color: 'emerald' },
+        { id: 'def_op',       label: 'Def: OP (P2)',       short: 'Def OP',    color: 'rose' },
+        { id: 'def_pipe',     label: 'Def: Pipe',          short: 'Def Pipe',  color: 'violet' },
+        { id: 'oos_oh',       label: 'OOS Cover: OH (Fr)', short: 'OOS OH',    color: 'cyan' },
+        { id: 'oos_ohbr',     label: 'OOS Cover: OH (Br)', short: 'OOS Bk OH', color: 'teal' },
+        { id: 'oos_op',       label: 'OOS Cover: OP',      short: 'OOS OP',    color: 'orange' }
       ];
 
       // 5-1 rotation zone assignments (Zone 1..6) for S1..S6
@@ -1911,6 +1911,7 @@
             neutral_def: buildDefaultNeutralDefense(rot),
             reception: buildDefaultReception(rot),
             sideout: buildDefaultSideout(rot),
+            setter_first: buildDefaultSetterFirst(rot),
             def_oh: buildDefaultDefense(rot, 'def_oh'),
             def_mb: buildDefaultDefense(rot, 'def_mb'),
             def_op: buildDefaultDefense(rot, 'def_op'),
@@ -1943,6 +1944,7 @@
             neutral_def: [fM],
             reception: [],
             sideout: [],
+            setter_first: [],
             def_oh: [fR, fM],
             def_mb: [fM],
             def_op: [fL, fM],
@@ -2601,6 +2603,10 @@
           if (!dragging) return;
           const p = svgPoint(e);
           const norm = fromSvg(p, box);
+          if (!state.formations[state.editor.rotation][state.editor.phase]) {
+            state.formations[state.editor.rotation][state.editor.phase] =
+              state.editor.phase === 'setter_first' ? buildDefaultSetterFirst(state.editor.rotation) : buildDefaultSideout(state.editor.rotation);
+          }
           state.formations[state.editor.rotation][state.editor.phase][slotId] = norm;
           const snapped = toSvg(norm, box);
           el.style.transform = `translate(${snapped.x}px, ${snapped.y}px)`;
@@ -3516,6 +3522,16 @@
 
       function updateEditorGuidesAndReadouts() {
         const E = state.editor;
+        if (!state.formations[E.rotation]) state.formations[E.rotation] = buildAllDefaultFormations()[E.rotation];
+        if (!state.formations[E.rotation][E.phase]) {
+          state.formations[E.rotation][E.phase] =
+            E.phase === 'setter_first' ? buildDefaultSetterFirst(E.rotation) :
+            E.phase === 'sideout' ? buildDefaultSideout(E.rotation) :
+            E.phase === 'reception' ? buildDefaultReception(E.rotation) :
+            E.phase.startsWith('def_') ? buildDefaultDefense(E.rotation, E.phase) :
+            E.phase.startsWith('oos_') ? buildDefaultOOSCover(E.rotation, E.phase) :
+            buildDefaultNeutralDefense(E.rotation);
+        }
         const coords = state.formations[E.rotation][E.phase];
         const showOverlap = E.showGuides && (E.phase === 'reception');
         renderOverlapGuides(document.getElementById('edGuidesLayer'), ED_BOX, E.rotation, coords, showOverlap);
@@ -3581,7 +3597,7 @@
               : 'bg-slate-50 text-slate-300 border-slate-200 hover:bg-slate-100'
           }`;
           b.addEventListener('click', () => {
-            E.prevPositions = JSON.parse(JSON.stringify(state.formations[E.rotation][E.phase]));
+            if (state.formations[E.rotation]?.[E.phase]) E.prevPositions = JSON.parse(JSON.stringify(state.formations[E.rotation][E.phase]));
             E.phase = s.id;
             renderEditor();
           });
@@ -3621,7 +3637,7 @@
         document.getElementById('playAnimLabel').textContent = 'Stop';
 
         function step() {
-          state.editor.prevPositions = JSON.parse(JSON.stringify(state.formations[state.editor.rotation][state.editor.phase]));
+          if (state.formations[state.editor.rotation]?.[state.editor.phase]) state.editor.prevPositions = JSON.parse(JSON.stringify(state.formations[state.editor.rotation][state.editor.phase]));
           state.editor.phase = seq[i];
           renderEditor();
           i = (i + 1) % seq.length;
@@ -4011,7 +4027,9 @@
         if (phase === 'neutral_def') state.formations[rotation][phase] = buildDefaultNeutralDefense(rotation);
         else if (phase === 'reception') state.formations[rotation][phase] = buildDefaultReception(rotation);
         else if (phase === 'sideout') state.formations[rotation][phase] = buildDefaultSideout(rotation);
+        else if (phase === 'setter_first') state.formations[rotation][phase] = buildDefaultSetterFirst(rotation);
         else if (phase.startsWith('def_')) state.formations[rotation][phase] = buildDefaultDefense(rotation, phase);
+        else if (phase.startsWith('oos_')) state.formations[rotation][phase] = buildDefaultOOSCover(rotation, phase);
         else state.formations[rotation][phase] = buildDefaultNeutralDefense(rotation);
         savePersistent();
         renderEditor();
