@@ -1,0 +1,96 @@
+{
+  "updatedAt": "2026-12-23T04:17:35.446Z",
+  "savedRosters": {
+    "roster_default": {
+      "id": "roster_default",
+      "name": "Default",
+      "list": [
+        {
+          "id": "p14",
+          "number": "1",
+          "pos": "OH",
+          "name": "OH1"
+        },
+        {
+          "id": "p_1797999299678",
+          "number": "2",
+          "pos": "OH",
+          "name": "OH2"
+        },
+        {
+          "id": "p_1797999300685",
+          "number": "3",
+          "pos": "OH",
+          "name": "OH3"
+        },
+        {
+          "id": "p_1797999305686",
+          "number": "4",
+          "pos": "OH",
+          "name": "OH4"
+        },
+        {
+          "id": "p_1797999306194",
+          "number": "5",
+          "pos": "OP",
+          "name": "OP1"
+        },
+        {
+          "id": "p_1797999306427",
+          "number": "6",
+          "pos": "OP",
+          "name": "OP2"
+        },
+        {
+          "id": "p_1797999306627",
+          "number": "7",
+          "pos": "MB",
+          "name": "MB1"
+        },
+        {
+          "id": "p_1797999306818",
+          "number": "8",
+          "pos": "MB",
+          "name": "MB2"
+        },
+        {
+          "id": "p_1797999307010",
+          "number": "9",
+          "pos": "MB",
+          "name": "MB3"
+        },
+        {
+          "id": "p_1797999307193",
+          "number": "10",
+          "pos": "S",
+          "name": "S1"
+        },
+        {
+          "id": "p_1797999307343",
+          "number": "11",
+          "pos": "S",
+          "name": "S2"
+        },
+        {
+          "id": "p_1797999308444",
+          "number": "12",
+          "pos": "L",
+          "name": "S3"
+        },
+        {
+          "id": "p_1797999309062",
+          "number": "13",
+          "pos": "L",
+          "name": "L1"
+        },
+        {
+          "id": "p_1797999310211",
+          "number": "14",
+          "pos": "SS",
+          "name": "L2"
+        }
+      ]
+    }
+  },
+  "activeRosterId": "roster_default"
+}
