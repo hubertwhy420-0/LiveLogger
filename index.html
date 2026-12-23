@@ -600,12 +600,20 @@
       <!-- Center: Mode Switcher Tabs (ONLY visible after selecting a tab from Homepage) -->
       <div id="headerTabs" class="hidden items-center bg-slate-800/90 p-1 rounded-xl border border-slate-700/70">
         <button id="tabEditorBtn" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 text-slate-300 hover:text-white">
-          <i data-lucide="folders" class="w-4 h-4"></i>
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
           <span>Rotations</span>
         </button>
         <button id="tabRostersBtn" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 text-slate-300 hover:text-white">
           <i data-lucide="users" class="w-4 h-4"></i>
           <span>Rosters</span>
+        </button>
+        <button id="tabRecordsBtn" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 text-slate-300 hover:text-white">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>Records</span>
+        </button>
+        <button id="tabMatchboardBtn" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 text-slate-300 hover:text-white">
+          <i data-lucide="pen-tool" class="w-4 h-4"></i>
+          <span>Matchboard</span>
         </button>
         <button id="tabEditingBtn" class="hidden px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition items-center gap-1.5 text-amber-300 hover:text-white border border-amber-400/30 bg-amber-500/10 ml-1">
           <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
@@ -640,14 +648,14 @@
 
       <!-- VIEW 0: HOMEPAGE -->
       <section id="viewHome" class="flex-1 w-full min-h-[calc(100vh-56px)] grid grid-cols-3 grid-rows-2 gap-3 sm:gap-4 p-3 sm:p-4" style="perspective:1200px">
-        <button type="button" id="homeNewMatchBtn" class="home-tile stagger-in group col-span-3 w-full h-full rounded-3xl bg-sky-600 hover:bg-sky-500 border border-sky-400/25 shadow-lg flex flex-col items-center justify-center cursor-pointer" style="animation-delay:0ms">
+        <button type="button" id="homeNewMatchBtn" class="home-tile stagger-in group col-span-2 w-full h-full rounded-3xl bg-sky-600 hover:bg-sky-500 border border-sky-400/25 shadow-lg flex flex-col items-center justify-center cursor-pointer" style="animation-delay:0ms">
           <span class="home-tile-content">
             <i data-lucide="play-circle" class="w-12 h-12 sm:w-14 sm:h-14 text-white/95 group-hover:scale-110 transition duration-200"></i>
             <span class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">New Match</span>
           </span>
         </button>
 
-        <button type="button" id="homeRecordsBtn" class="home-tile stagger-in group w-full h-full rounded-3xl bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/25 shadow-lg flex flex-col items-center justify-center cursor-pointer" style="animation-delay:55ms">
+        <button type="button" id="homeRecordsBtn" class="home-tile stagger-in group col-span-1 w-full h-full rounded-3xl bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/25 shadow-lg flex flex-col items-center justify-center cursor-pointer" style="animation-delay:55ms">
           <span class="home-tile-content">
             <i data-lucide="bar-chart-3" class="w-9 h-9 sm:w-11 sm:h-11 text-white/95 group-hover:scale-110 transition duration-200"></i>
             <span class="text-lg sm:text-2xl font-extrabold text-white tracking-tight">Records</span>
@@ -668,6 +676,19 @@
           </span>
         </button>
 
+        <button type="button" id="homeMatchboardBtn" class="home-tile stagger-in group w-full h-full rounded-3xl bg-rose-600 hover:bg-rose-500 border border-rose-400/30 shadow-lg flex flex-col items-center justify-center cursor-pointer" style="animation-delay:220ms">
+          <span class="home-tile-content">
+            <!-- Simple volleyball court + pen icon -->
+            <svg class="w-9 h-9 sm:w-11 sm:h-11 text-white/95 group-hover:scale-110 transition duration-200" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="6" y="10" width="28" height="28" rx="3" />
+              <line x1="6" y1="24" x2="34" y2="24" />
+              <line x1="6" y1="18" x2="34" y2="18" stroke-opacity="0.7" stroke-width="2" />
+              <line x1="6" y1="30" x2="34" y2="30" stroke-opacity="0.7" stroke-width="2" />
+              <path d="M27 33 L41 19 L44 22 L30 36 L25 38 Z" fill="currentColor" fill-opacity="0.95" stroke="#be123c" stroke-width="1.5" />
+            </svg>
+            <span class="text-lg sm:text-2xl font-extrabold text-white tracking-tight">Matchboard</span>
+          </span>
+        </button>
       </section>
 
       <!-- VIEW 2A: FORMATIONS FOLDER LANDING PAGE -->
@@ -1048,6 +1069,135 @@
         </div>
         <div id="recordsList" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
       </section>
+
+      <!-- VIEW 7: ISOLATED MATCHBOARD (Standalone tactical whiteboard — zero impact on other tabs) -->
+      <section id="viewMatchboard" class="hidden flex-col gap-2.5 flex-1 min-h-0">
+        <!-- Toolbar -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <button type="button" id="mbBackBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-300 text-xs font-bold flex items-center gap-1 transition">
+              <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+              <span>Home</span>
+            </button>
+            <div class="flex items-center gap-2">
+              <span class="text-sm sm:text-base font-extrabold text-white">Matchboard</span>
+              
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <!-- Tool mode selector -->
+            <div class="flex items-center bg-slate-900 p-0.5 rounded-xl gap-0.5 border border-slate-800">
+              <button type="button" id="mbToolMoveBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white flex items-center gap-1 transition" title="Move Positions">
+                <i data-lucide="move" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Move</span>
+              </button>
+              <button type="button" id="mbToolPenBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white flex items-center gap-1 transition" title="Pen">
+                <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Pen</span>
+              </button>
+              <button type="button" id="mbToolEraseBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white flex items-center gap-1 transition" title="Eraser">
+                <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Eraser</span>
+              </button>
+            </div>
+
+            <!-- Pen Color Dots -->
+            <div id="mbColorPalette" class="flex items-center gap-1 px-1.5 py-1 rounded-xl bg-slate-900 border border-slate-800">
+              <button type="button" data-mb-color="#ffffff" class="w-5 h-5 rounded-full bg-white ring-2 ring-sky-400 transition" title="White"></button>
+              <button type="button" data-mb-color="#38bdf8" class="w-5 h-5 rounded-full bg-sky-400 opacity-75 hover:opacity-100 transition" title="Sky"></button>
+              <button type="button" data-mb-color="#facc15" class="w-5 h-5 rounded-full bg-amber-300 opacity-75 hover:opacity-100 transition" title="Yellow"></button>
+              <button type="button" data-mb-color="#fb7185" class="w-5 h-5 rounded-full bg-rose-400 opacity-75 hover:opacity-100 transition" title="Red"></button>
+            </div>
+
+            <div class="h-5 w-px bg-slate-800 mx-0.5 hidden sm:block"></div>
+
+            <button type="button" id="mbUndoBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1 transition" title="Undo">
+              <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Undo</span>
+            </button>
+            <button type="button" id="mbClearInkBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold flex items-center gap-1 transition" title="Clear Drawings">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Clear</span>
+            </button>
+            <div class="flex items-center bg-slate-900 p-0.5 rounded-xl gap-0.5 border border-slate-800">
+              <button type="button" id="mbBothRotCCWBtn" class="px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white hover:bg-slate-800 flex items-center gap-1 transition" title="Rotate Both Sides -1">
+                <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+                <span>Both -1</span>
+              </button>
+              <button type="button" id="mbBothRotCWBtn" class="px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white hover:bg-slate-800 flex items-center gap-1 transition" title="Rotate Both Sides +1">
+                <i data-lucide="rotate-cw" class="w-3 h-3"></i>
+                <span>Both +1</span>
+              </button>
+            </div>
+                        <button type="button" id="mbResetBtn" class="px-2.5 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 border border-rose-400/40 text-rose-200 text-xs font-bold flex items-center gap-1 transition" title="Reset Positions to Selected Rotation">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Reset</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3-Column Full-Court Draft Space -->
+        <div class="grid grid-cols-1 lg:grid-cols-[175px_1fr_175px] gap-2.5 items-stretch flex-1 min-h-0">
+          <!-- HOME (Bottom) Rotation & State Controls -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-2.5 flex flex-col gap-2.5 order-2 lg:order-1">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-sky-400">Home (Bottom)</span>
+              <span id="mbHomeCurLabel" class="text-[10px] font-bold text-slate-400">S1</span>
+            </div>
+            <div class="flex flex-col gap-1">
+              <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Formation</span>
+              <div id="mbHomeFormList" class="flex flex-wrap gap-1"></div>
+            </div>
+            <div class="flex flex-col gap-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Rotation</span>
+                <div class="flex items-center gap-1">
+                  <button type="button" id="mbHomeRotCCWBtn" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] font-bold text-slate-300 transition">-1</button>
+                  <button type="button" id="mbHomeRotCWBtn" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] font-bold text-slate-300 transition">+1</button>
+                </div>
+              </div>
+              <div id="mbHomeRotGrid" class="grid grid-cols-3 gap-1"></div>
+            </div>
+            <div class="flex flex-col gap-1 flex-1 min-h-0">
+              <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400">State</span>
+              <div id="mbHomeStateList" class="grid grid-cols-2 lg:grid-cols-1 gap-1 overflow-y-auto no-scrollbar"></div>
+            </div>
+          </div>
+
+          <!-- Center Full-Court SVG Whiteboard -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-2 flex items-center justify-center min-h-[420px] order-1 lg:order-2">
+            <svg id="matchboardSvg" viewBox="0 0 480 860" class="w-auto h-full max-w-full max-h-[calc(100dvh-165px)] rounded-xl select-none touch-none shadow-inner"></svg>
+          </div>
+
+          <!-- AWAY (Top) Rotation & State Controls -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-2.5 flex flex-col gap-2.5 order-3">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-rose-400">Away (Top)</span>
+              <span id="mbAwayCurLabel" class="text-[10px] font-bold text-slate-400">S1</span>
+            </div>
+            <div class="flex flex-col gap-1">
+              <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Formation</span>
+              <div id="mbAwayFormList" class="flex flex-wrap gap-1"></div>
+            </div>
+            <div class="flex flex-col gap-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Rotation</span>
+                <div class="flex items-center gap-1">
+                  <button type="button" id="mbAwayRotCCWBtn" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] font-bold text-slate-300 transition">-1</button>
+                  <button type="button" id="mbAwayRotCWBtn" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] font-bold text-slate-300 transition">+1</button>
+                </div>
+              </div>
+              <div id="mbAwayRotGrid" class="grid grid-cols-3 gap-1"></div>
+            </div>
+            <div class="flex flex-col gap-1 flex-1 min-h-0">
+              <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400">State</span>
+              <div id="mbAwayStateList" class="grid grid-cols-2 lg:grid-cols-1 gap-1 overflow-y-auto no-scrollbar"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -3460,6 +3610,7 @@
         const isNewMatch = tab === 'new_match';
         const isMatch = tab === 'match';
         const isRecords = tab === 'records';
+        const isMatchboard = tab === 'matchboard';
 
         const shell = document.getElementById('appShell');
         if (shell) {
@@ -3483,6 +3634,11 @@
         document.getElementById('viewMatch').classList.toggle('flex', isMatch || isNewMatch);
         document.getElementById('viewRecords').classList.toggle('hidden', !isRecords);
         document.getElementById('viewRecords').classList.toggle('flex', isRecords);
+        const vmb = document.getElementById('viewMatchboard');
+        if (vmb) {
+          vmb.classList.toggle('hidden', !isMatchboard);
+          vmb.classList.toggle('flex', isMatchboard);
+        }
 
         // FLIP glide transition for LIVELOGGER brand between center (Home) and left (sub-pages)
         const hInner = document.getElementById('headerInner');
@@ -3539,6 +3695,18 @@
         document.getElementById('tabRostersBtn').className = `px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 ${
           (isRosters || isRosterEdit) ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-300 hover:text-white'
         }`;
+        const recTab = document.getElementById('tabRecordsBtn');
+        if (recTab) {
+          recTab.className = `px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 ${
+            isRecords ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-300 hover:text-white'
+          }`;
+        }
+        const mbTab = document.getElementById('tabMatchboardBtn');
+        if (mbTab) {
+          mbTab.className = `px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 ${
+            isMatchboard ? 'bg-rose-600 text-white shadow-sm' : 'text-slate-300 hover:text-white'
+          }`;
+        }
         const edTab = document.getElementById('tabEditingBtn');
         if (edTab) {
           edTab.className = `${state.editingOpen ? 'flex' : 'hidden'} px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition items-center gap-1.5 ml-1 ${
@@ -3592,6 +3760,7 @@
       document.getElementById('homeRecordsBtn').addEventListener('click', () => switchTab('records'));
       document.getElementById('tabEditorBtn').addEventListener('click', () => switchTab('folders'));
       document.getElementById('tabRostersBtn').addEventListener('click', () => switchTab('rosters'));
+      document.getElementById('tabRecordsBtn')?.addEventListener('click', () => switchTab('records'));
       document.getElementById('tabActiveMatchBtn')?.addEventListener('click', () => switchTab('match'));
 
       // Roster Create / Rename modal handlers
@@ -6971,6 +7140,520 @@
       // Initial render: open on Homepage
       switchTab('home');
       if (window.lucide) lucide.createIcons();
+
+      // ================================================================
+      // ISOLATED MATCHBOARD (Standalone tactical whiteboard)
+      // Zero reads/writes to ML, state.roster, state.formations, or localStorage
+      // ================================================================
+      (function initMatchboard() {
+        const MB_NS = 'http://www.w3.org/2000/svg';
+        const MB_BOX = {
+          away: { x: 50, y: 48, w: 380, h: 382 },
+          home: { x: 50, y: 430, w: 380, h: 382 },
+          netY: 430
+        };
+        const MB_SLOTS = ['S', 'OH1', 'MB2', 'OP', 'OH2', 'MB1'];
+        const MB_ROTS = ['S1', 'S6', 'S5', 'S4', 'S3', 'S2'];
+        const MB_STATES = [
+          { id: 'neutral_def', label: 'Neutral Def' },
+          { id: 'reception', label: 'Reception' },
+          { id: 'sideout', label: 'Sideout' },
+          { id: 'def_oh', label: 'Def OH' },
+          { id: 'def_mb', label: 'Def MB' },
+          { id: 'def_op', label: 'Def OP' },
+          { id: 'def_pipe', label: 'Def Pipe' },
+          { id: 'oos_oh', label: 'OOS OH' },
+          { id: 'oos_ohbr', label: 'OOS BR' },
+          { id: 'oos_op', label: 'OOS OP' }
+        ];
+
+        // Pure position coordinates (normalized inside a single half-court: x=left->right, y=0 net -> 1 baseline)
+        function computeDefaultCoords(rotId, phaseId) {
+          const rotIdx = Math.max(0, MB_ROTS.indexOf(rotId));
+          const zoneCoords = {
+            1: { x: 0.78, y: 0.72 },
+            2: { x: 0.80, y: 0.22 },
+            3: { x: 0.50, y: 0.16 },
+            4: { x: 0.20, y: 0.22 },
+            5: { x: 0.22, y: 0.72 },
+            6: { x: 0.50, y: 0.78 }
+          };
+          const out = {};
+          MB_SLOTS.forEach((slot, i) => {
+            const z = ((i - rotIdx + 6) % 6) + 1;
+            const base = { ...zoneCoords[z] };
+            if (phaseId === 'reception') {
+              if (slot === 'S') { base.y = Math.min(base.y, 0.34); }
+              else if (z === 1 || z === 5 || z === 6) { base.y = 0.72; }
+              else if (slot === 'OH1' || slot === 'OH2') { base.y = 0.62; }
+            } else if (phaseId === 'sideout') {
+              if (slot === 'S') { base.x = 0.68; base.y = 0.16; }
+              else if (slot === 'MB1' || slot === 'MB2') { if (z <= 4 && z >= 2) { base.x = 0.48; base.y = 0.22; } }
+            } else if (phaseId === 'def_oh' || phaseId === 'def_op' || phaseId === 'def_mb' || phaseId === 'def_pipe') {
+              if (z >= 2 && z <= 4) {
+                base.y = 0.10;
+                if (phaseId === 'def_oh') base.x = z === 4 ? 0.68 : z === 3 ? 0.80 : 0.90;
+                else if (phaseId === 'def_op') base.x = z === 2 ? 0.32 : z === 3 ? 0.20 : 0.10;
+                else if (phaseId === 'def_mb') base.x = z === 3 ? 0.50 : z === 4 ? 0.38 : 0.62;
+                else base.x = z === 3 ? 0.50 : z === 4 ? 0.36 : 0.64;
+              } else {
+                base.y = z === 6 ? 0.84 : 0.66;
+              }
+            } else if (phaseId === 'oos_oh' || phaseId === 'oos_ohbr' || phaseId === 'oos_op') {
+              if (phaseId === 'oos_oh') {
+                if (slot === 'OH1' || slot === 'OH2') { if (z >= 2 && z <= 4) { base.x = 0.12; base.y = 0.16; } }
+                else if (z >= 2 && z <= 4) { base.y = 0.36; }
+              } else if (phaseId === 'oos_op') {
+                if (slot === 'OP') { base.x = 0.88; base.y = 0.16; }
+                else if (z >= 2 && z <= 4) { base.y = 0.36; }
+              } else {
+                base.y = Math.max(base.y, 0.50);
+              }
+            }
+            out[slot] = base;
+          });
+          return out;
+        }
+
+        function toSvgPos(side, slot, norm) {
+          const b = MB_BOX[side];
+          if (side === 'home') {
+            return { x: b.x + norm.x * b.w, y: b.y + norm.y * b.h };
+          }
+          return { x: b.x + (1 - norm.x) * b.w, y: b.y + (1 - norm.y) * b.h };
+        }
+
+        const mb = {
+          tool: 'move', // 'move' | 'pen' | 'erase'
+          color: '#ffffff',
+          homeFormId: null,
+          awayFormId: null,
+          homeRot: 'S1',
+          homeState: 'neutral_def',
+          awayRot: 'S1',
+          awayState: 'neutral_def',
+          tokens: { home: {}, away: {} },
+          strokes: [], // [{ id, color, points: [{x,y}] }]
+          undoStack: [] // snapshot stack of { tokens, strokes }
+        };
+
+        function getFormationCoordsReadOnly(formId, rot, st) {
+          const saved = formId && state?.formationSets?.[formId]?.formations?.[rot]?.[st];
+          if (saved) {
+            // Deep copy so dragging in Matchboard NEVER mutates saved rotations
+            const copy = {};
+            MB_SLOTS.forEach(slot => {
+              if (saved[slot]) copy[slot] = { x: saved[slot].x, y: saved[slot].y };
+            });
+            if (Object.keys(copy).length === MB_SLOTS.length) return copy;
+          }
+          return computeDefaultCoords(rot, st);
+        }
+
+        function resetSideTokens(side) {
+          const formId = side === 'home' ? mb.homeFormId : mb.awayFormId;
+          const rot = side === 'home' ? mb.homeRot : mb.awayRot;
+          const st = side === 'home' ? mb.homeState : mb.awayState;
+          const coords = getFormationCoordsReadOnly(formId, rot, st);
+          MB_SLOTS.forEach(slot => {
+            mb.tokens[side][slot] = toSvgPos(side, slot, coords[slot]);
+          });
+        }
+
+        function rotateMbSide(side, dir) {
+          const cur = side === 'home' ? mb.homeRot : mb.awayRot;
+          const idx = Math.max(0, MB_ROTS.indexOf(cur));
+          const next = MB_ROTS[(idx + dir + 6) % 6];
+          if (side === 'home') mb.homeRot = next; else mb.awayRot = next;
+          resetSideTokens(side);
+        }
+
+        resetSideTokens('home');
+        resetSideTokens('away');
+
+        function pushMbUndo() {
+          mb.undoStack.push(JSON.stringify({ tokens: mb.tokens, strokes: mb.strokes }));
+          if (mb.undoStack.length > 40) mb.undoStack.shift();
+        }
+
+        function el(tag, attrs = {}) {
+          const n = document.createElementNS(MB_NS, tag);
+          Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, String(v)));
+          return n;
+        }
+
+        function svgPoint(svg, e) {
+          const pt = svg.createSVGPoint();
+          pt.x = e.clientX;
+          pt.y = e.clientY;
+          const ctm = svg.getScreenCTM();
+          return ctm ? pt.matrixTransform(ctm.inverse()) : { x: 0, y: 0 };
+        }
+
+        function buildBase() {
+          const svg = document.getElementById('matchboardSvg');
+          if (!svg || svg.dataset.built) return;
+          svg.dataset.built = '1';
+
+          const defs = el('defs');
+          const g = el('linearGradient', { id: 'mbWood', x1: '0', y1: '0', x2: '0', y2: '1' });
+          g.appendChild(el('stop', { offset: '0%', 'stop-color': '#e9964f' }));
+          g.appendChild(el('stop', { offset: '50%', 'stop-color': '#f5b26b' }));
+          g.appendChild(el('stop', { offset: '100%', 'stop-color': '#e9964f' }));
+          defs.appendChild(g);
+          svg.appendChild(defs);
+
+          // Apron & court surface
+          svg.appendChild(el('rect', { x: 0, y: 0, width: 480, height: 860, rx: 14, fill: '#172e4c' }));
+          svg.appendChild(el('rect', { x: 50, y: 48, width: 380, height: 764, fill: 'url(#mbWood)', stroke: '#ffffff', 'stroke-width': 3 }));
+
+          // 3m attack lines
+          svg.appendChild(el('line', { x1: 50, y1: 430 - 127, x2: 430, y2: 430 - 127, stroke: '#ffffff', 'stroke-width': 2.5 }));
+          svg.appendChild(el('line', { x1: 50, y1: 430 + 127, x2: 430, y2: 430 + 127, stroke: '#ffffff', 'stroke-width': 2.5 }));
+
+          // Horizontal net line + posts
+          svg.appendChild(el('line', { x1: 30, y1: 430, x2: 450, y2: 430, stroke: '#0f172a', 'stroke-width': 7 }));
+          svg.appendChild(el('line', { x1: 30, y1: 430, x2: 450, y2: 430, stroke: '#f8fafc', 'stroke-width': 3, 'stroke-dasharray': '10 6' }));
+          svg.appendChild(el('circle', { cx: 30, cy: 430, r: 6, fill: '#38bdf8', stroke: '#ffffff', 'stroke-width': 2 }));
+          svg.appendChild(el('circle', { cx: 450, cy: 430, r: 6, fill: '#38bdf8', stroke: '#ffffff', 'stroke-width': 2 }));
+
+          // Side labels
+          const topLbl = el('text', { x: 240, y: 28, 'text-anchor': 'middle', fill: 'rgba(251,113,133,0.9)', 'font-size': 12, 'font-weight': '800', 'letter-spacing': '0.16em' });
+          topLbl.textContent = 'AWAY';
+          svg.appendChild(topLbl);
+          const botLbl = el('text', { x: 240, y: 838, 'text-anchor': 'middle', fill: 'rgba(56,189,248,0.9)', 'font-size': 12, 'font-weight': '800', 'letter-spacing': '0.16em' });
+          botLbl.textContent = 'HOME';
+          svg.appendChild(botLbl);
+
+          // Layers: tokens below ink layer
+          svg.appendChild(el('g', { id: 'mbTokensLayer' }));
+          svg.appendChild(el('g', { id: 'mbInkLayer', style: 'pointer-events: none;' }));
+
+          // Pen / Eraser interaction handlers on SVG
+          let drawingStroke = null;
+          let erasing = false;
+
+          svg.addEventListener('pointerdown', (e) => {
+            if (mb.tool === 'move') return;
+            e.preventDefault();
+            const pt = svgPoint(svg, e);
+            if (mb.tool === 'pen') {
+              pushMbUndo();
+              drawingStroke = {
+                id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                color: mb.color,
+                points: [{ x: pt.x, y: pt.y }]
+              };
+              mb.strokes.push(drawingStroke);
+              try { svg.setPointerCapture(e.pointerId); } catch {}
+              renderInk();
+            } else if (mb.tool === 'erase') {
+              erasing = true;
+              pushMbUndo();
+              eraseNear(pt);
+              try { svg.setPointerCapture(e.pointerId); } catch {}
+            }
+          });
+
+          svg.addEventListener('pointermove', (e) => {
+            if (mb.tool === 'pen' && drawingStroke) {
+              const pt = svgPoint(svg, e);
+              const last = drawingStroke.points[drawingStroke.points.length - 1];
+              if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) > 2.5) {
+                drawingStroke.points.push({ x: pt.x, y: pt.y });
+                renderInk();
+              }
+            } else if (mb.tool === 'erase' && erasing) {
+              eraseNear(svgPoint(svg, e));
+            }
+          });
+
+          const stopDraw = (e) => {
+            drawingStroke = null;
+            erasing = false;
+            try { svg.releasePointerCapture(e.pointerId); } catch {}
+          };
+          svg.addEventListener('pointerup', stopDraw);
+          svg.addEventListener('pointercancel', stopDraw);
+        }
+
+        function eraseNear(pt) {
+          const prevLen = mb.strokes.length;
+          mb.strokes = mb.strokes.filter(st => {
+            return !st.points.some(p => Math.hypot(p.x - pt.x, p.y - pt.y) < 18);
+          });
+          if (mb.strokes.length !== prevLen) renderInk();
+        }
+
+        function renderInk() {
+          const layer = document.getElementById('mbInkLayer');
+          if (!layer) return;
+          layer.innerHTML = '';
+          mb.strokes.forEach(st => {
+            if (!st.points.length) return;
+            const d = st.points.length === 1
+              ? `M ${st.points[0].x.toFixed(1)} ${st.points[0].y.toFixed(1)} L ${(st.points[0].x + 0.1).toFixed(1)} ${st.points[0].y.toFixed(1)}`
+              : st.points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+            layer.appendChild(el('path', {
+              d,
+              fill: 'none',
+              stroke: st.color,
+              'stroke-width': 4.2,
+              'stroke-linecap': 'round',
+              'stroke-linejoin': 'round'
+            }));
+          });
+        }
+
+        function renderTokens() {
+          const svg = document.getElementById('matchboardSvg');
+          const layer = document.getElementById('mbTokensLayer');
+          if (!svg || !layer) return;
+
+          ['home', 'away'].forEach(side => {
+            const fill = side === 'home' ? '#0284c7' : '#e11d48';
+            MB_SLOTS.forEach(slot => {
+              const key = `${side}_${slot}`;
+              const pos = mb.tokens[side][slot] || { x: 240, y: side === 'home' ? 600 : 260 };
+              let g = layer.querySelector(`[data-mb-key="${key}"]`);
+              if (!g) {
+                g = el('g', {
+                  'data-mb-key': key,
+                  class: 'mb-token',
+                  style: `transform: translate(${pos.x}px, ${pos.y}px); transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1); will-change: transform;`
+                });
+                g.appendChild(el('circle', { cx: 0, cy: 0, r: 22, fill, stroke: '#ffffff', 'stroke-width': 2.5 }));
+                const txt = el('text', {
+                  x: 0, y: 0.5, 'text-anchor': 'middle', 'dominant-baseline': 'central',
+                  fill: '#ffffff', 'font-size': slot.length >= 3 ? 12 : 14, 'font-weight': '800',
+                  style: 'pointer-events: none; user-select: none;'
+                });
+                txt.textContent = slot;
+                g.appendChild(txt);
+
+                let dragging = false;
+                let dragged = false;
+                let startPos = null;
+                g.addEventListener('pointerdown', (e) => {
+                  if (mb.tool !== 'move') return;
+                  e.stopPropagation();
+                  e.preventDefault();
+                  dragging = true;
+                  dragged = false;
+                  startPos = { ...mb.tokens[side][slot] };
+                  pushMbUndo();
+                  g.style.transition = 'none';
+                  g.style.cursor = 'grabbing';
+                  try { g.setPointerCapture(e.pointerId); } catch {}
+                });
+                g.addEventListener('pointermove', (e) => {
+                  if (!dragging) return;
+                  dragged = true;
+                  const pt = svgPoint(svg, e);
+                  const nx = Math.max(24, Math.min(456, pt.x));
+                  const ny = Math.max(24, Math.min(836, pt.y));
+                  mb.tokens[side][slot] = { x: nx, y: ny };
+                  g.style.transform = `translate(${nx}px, ${ny}px)`;
+                });
+                const endDrag = (e) => {
+                  if (!dragging) return;
+                  dragging = false;
+                  g.style.transition = 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)';
+                  g.style.cursor = 'grab';
+                  if (!dragged && startPos) mb.undoStack.pop();
+                  try { g.releasePointerCapture(e.pointerId); } catch {}
+                };
+                g.addEventListener('pointerup', endDrag);
+                g.addEventListener('pointercancel', endDrag);
+                layer.appendChild(g);
+              }
+              g.style.cursor = mb.tool === 'move' ? 'grab' : 'default';
+              g.style.transform = `translate(${pos.x}px, ${pos.y}px)`;
+            });
+          });
+        }
+
+        function renderControls() {
+          // Tool buttons
+          const mBtn = document.getElementById('mbToolMoveBtn');
+          const pBtn = document.getElementById('mbToolPenBtn');
+          const eBtn = document.getElementById('mbToolEraseBtn');
+          const actCls = (on, cls) => `px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition ${on ? cls : 'text-slate-400 hover:text-white'}`;
+          if (mBtn) mBtn.className = actCls(mb.tool === 'move', 'bg-sky-600 text-white');
+          if (pBtn) pBtn.className = actCls(mb.tool === 'pen', 'bg-rose-600 text-white');
+          if (eBtn) eBtn.className = actCls(mb.tool === 'erase', 'bg-amber-500 text-slate-950');
+
+          document.querySelectorAll('[data-mb-color]').forEach(btn => {
+            const on = btn.dataset.mbColor === mb.color;
+            btn.classList.toggle('ring-2', on);
+            btn.classList.toggle('ring-sky-400', on);
+            btn.classList.toggle('opacity-75', !on);
+          });
+
+          const hLbl = document.getElementById('mbHomeCurLabel');
+          const aLbl = document.getElementById('mbAwayCurLabel');
+          if (hLbl) hLbl.textContent = mb.homeRot;
+          if (aLbl) aLbl.textContent = mb.awayRot;
+
+          ['home', 'away'].forEach(side => {
+            const rotGrid = document.getElementById(side === 'home' ? 'mbHomeRotGrid' : 'mbAwayRotGrid');
+            const stList = document.getElementById(side === 'home' ? 'mbHomeStateList' : 'mbAwayStateList');
+            const curRot = side === 'home' ? mb.homeRot : mb.awayRot;
+            const curSt = side === 'home' ? mb.homeState : mb.awayState;
+            const activeCls = side === 'home' ? 'bg-sky-600 text-white border-sky-400' : 'bg-rose-600 text-white border-rose-400';
+
+            const formList = document.getElementById(side === 'home' ? 'mbHomeFormList' : 'mbAwayFormList');
+            const curFormId = side === 'home' ? mb.homeFormId : mb.awayFormId;
+            if (formList) {
+              formList.innerHTML = '';
+              const sets = Object.values(state?.formationSets || {});
+              const defBtn = document.createElement('button');
+              defBtn.type = 'button';
+              defBtn.textContent = 'Default';
+              defBtn.className = `px-2 py-1 rounded-md text-[10px] font-bold border transition ${
+                !curFormId ? activeCls : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-white'
+              }`;
+              defBtn.addEventListener('click', () => {
+                pushMbUndo();
+                if (side === 'home') mb.homeFormId = null; else mb.awayFormId = null;
+                resetSideTokens(side);
+                renderControls();
+                renderTokens();
+              });
+              formList.appendChild(defBtn);
+              sets.forEach(fs => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.textContent = fs.name;
+                b.className = `px-2 py-1 rounded-md text-[10px] font-bold border transition truncate max-w-full ${
+                  curFormId === fs.id ? activeCls : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-white'
+                }`;
+                b.addEventListener('click', () => {
+                  pushMbUndo();
+                  if (side === 'home') mb.homeFormId = fs.id; else mb.awayFormId = fs.id;
+                  resetSideTokens(side);
+                  renderControls();
+                  renderTokens();
+                });
+                formList.appendChild(b);
+              });
+            }
+
+            if (rotGrid) {
+              rotGrid.innerHTML = '';
+              ['S1', 'S2', 'S3', 'S4', 'S5', 'S6'].forEach(r => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.textContent = r;
+                b.className = `py-1 rounded-lg text-[11px] font-bold border transition ${
+                  curRot === r ? activeCls : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-white'
+                }`;
+                b.addEventListener('click', () => {
+                  pushMbUndo();
+                  if (side === 'home') mb.homeRot = r; else mb.awayRot = r;
+                  resetSideTokens(side);
+                  renderControls();
+                  renderTokens();
+                });
+                rotGrid.appendChild(b);
+              });
+            }
+
+            if (stList) {
+              stList.innerHTML = '';
+              MB_STATES.forEach(s => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.textContent = s.label;
+                b.className = `px-2 py-1.5 rounded-lg text-[11px] font-semibold border text-left transition ${
+                  curSt === s.id ? activeCls : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800 hover:text-white'
+                }`;
+                b.addEventListener('click', () => {
+                  pushMbUndo();
+                  if (side === 'home') mb.homeState = s.id; else mb.awayState = s.id;
+                  resetSideTokens(side);
+                  renderControls();
+                  renderTokens();
+                });
+                stList.appendChild(b);
+              });
+            }
+          });
+        }
+
+        function renderAll() {
+          buildBase();
+          renderControls();
+          renderTokens();
+          renderInk();
+          if (window.lucide) lucide.createIcons();
+        }
+
+        const openMatchboard = () => {
+          switchTab('matchboard');
+          renderAll();
+        };
+        document.getElementById('homeMatchboardBtn')?.addEventListener('click', openMatchboard);
+        document.getElementById('tabMatchboardBtn')?.addEventListener('click', openMatchboard);
+        document.getElementById('mbBothRotCCWBtn')?.addEventListener('click', () => {
+          pushMbUndo();
+          rotateMbSide('home', -1);
+          rotateMbSide('away', -1);
+          renderControls();
+          renderTokens();
+        });
+        document.getElementById('mbBothRotCWBtn')?.addEventListener('click', () => {
+          pushMbUndo();
+          rotateMbSide('home', 1);
+          rotateMbSide('away', 1);
+          renderControls();
+          renderTokens();
+        });
+        document.getElementById('mbHomeRotCCWBtn')?.addEventListener('click', () => {
+          pushMbUndo(); rotateMbSide('home', -1); renderControls(); renderTokens();
+        });
+        document.getElementById('mbHomeRotCWBtn')?.addEventListener('click', () => {
+          pushMbUndo(); rotateMbSide('home', 1); renderControls(); renderTokens();
+        });
+        document.getElementById('mbAwayRotCCWBtn')?.addEventListener('click', () => {
+          pushMbUndo(); rotateMbSide('away', -1); renderControls(); renderTokens();
+        });
+        document.getElementById('mbAwayRotCWBtn')?.addEventListener('click', () => {
+          pushMbUndo(); rotateMbSide('away', 1); renderControls(); renderTokens();
+        });
+        document.getElementById('mbBackBtn')?.addEventListener('click', () => switchTab('home'));
+        document.getElementById('mbToolMoveBtn')?.addEventListener('click', () => { mb.tool = 'move'; renderControls(); renderTokens(); });
+        document.getElementById('mbToolPenBtn')?.addEventListener('click', () => { mb.tool = 'pen'; renderControls(); renderTokens(); });
+        document.getElementById('mbToolEraseBtn')?.addEventListener('click', () => { mb.tool = 'erase'; renderControls(); renderTokens(); });
+        document.querySelectorAll('[data-mb-color]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            mb.color = btn.dataset.mbColor;
+            mb.tool = 'pen';
+            renderControls();
+          });
+        });
+        document.getElementById('mbUndoBtn')?.addEventListener('click', () => {
+          if (!mb.undoStack.length) return;
+          const prev = JSON.parse(mb.undoStack.pop());
+          mb.tokens = prev.tokens;
+          mb.strokes = prev.strokes;
+          renderTokens();
+          renderInk();
+        });
+        document.getElementById('mbClearInkBtn')?.addEventListener('click', () => {
+          if (!mb.strokes.length) return;
+          pushMbUndo();
+          mb.strokes = [];
+          renderInk();
+        });
+        document.getElementById('mbResetBtn')?.addEventListener('click', () => {
+          pushMbUndo();
+          resetSideTokens('home');
+          resetSideTokens('away');
+          renderTokens();
+        });
+      })();
+
     })();
   </script>
 </body>
