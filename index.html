@@ -951,6 +951,7 @@
                   <span class="text-[9px] font-extrabold uppercase tracking-wider text-sky-400">Subs</span>
                   <span id="mlHomeDoubleSubPill" class="hidden px-1 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[8px] font-extrabold leading-none">2×SUB</span><span id="mlHomeSubCount" class="text-[9px] font-bold text-slate-400">0/6</span>
                 </div>
+                <div id="mlHomeSubTracker" class="flex flex-col gap-1 empty:hidden"></div>
                 <div id="mlHomeBench" class="flex flex-col items-center gap-1.5 overflow-y-auto flex-1 min-h-[120px] max-h-[calc(100dvh-310px)] py-1 px-0.5 no-scrollbar" style="-webkit-overflow-scrolling: touch;"></div>
               </div>
             </div>
@@ -1040,6 +1041,7 @@
                 <span class="text-[9px] font-extrabold uppercase tracking-wider text-rose-400">Subs</span>
                 <span id="mlAwayDoubleSubPill" class="hidden px-1 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[8px] font-extrabold leading-none">2×SUB</span><span id="mlAwaySubCount" class="text-[9px] font-bold text-slate-400">0/6</span>
               </div>
+              <div id="mlAwaySubTracker" class="flex flex-col gap-1 empty:hidden"></div>
               <div id="mlAwayBench" class="flex flex-col items-center gap-1.5 overflow-y-auto flex-1 min-h-[120px] max-h-[calc(100dvh-270px)] py-1 px-0.5 no-scrollbar" style="-webkit-overflow-scrolling: touch;"></div>
             </div>
           </div>
@@ -1343,6 +1345,7 @@
             <button type="button" id="psServeHomeBtn" class="px-4 py-1.5 rounded-md text-xs font-bold bg-sky-600 text-white transition">HOME</button>
             <button type="button" id="psServeAwayBtn" class="px-4 py-1.5 rounded-md text-xs font-bold text-slate-400 hover:text-white transition">AWAY</button>
           </div>
+          <span id="psFirstServeHint" class="hidden text-[9px] font-semibold text-amber-300/90 mt-1"></span>
         </div>
 
         <!-- Formations for HOME & AWAY -->
@@ -1375,6 +1378,10 @@
               <span class="text-[10px] font-semibold text-slate-400">Libero 2 (Sideout / Def)</span>
               <div id="psLib2Picker" class="flex flex-wrap gap-1"></div>
             </div>
+          </div>
+          <div class="flex flex-col gap-1 pt-2 border-t border-slate-800/80">
+            <span class="text-[10px] font-semibold text-slate-400">Libero Replaces (default: MB1 &amp; MB2)</span>
+            <div id="psLibTargetPicker" class="flex flex-wrap gap-1"></div>
           </div>
         </div>
 
@@ -1635,7 +1642,8 @@
         { id: 'def_pipe',    label: 'Def: Pipe',      short: 'Def Pipe', color: 'violet' },
         { id: 'oos_oh',      label: 'OOS Cover: OH (Fr)', short: 'OOS OH',    color: 'cyan' },
         { id: 'oos_ohbr',    label: 'OOS Cover: OH (Br)', short: 'OOS Bk OH', color: 'teal' },
-        { id: 'oos_op',      label: 'OOS Cover: OP',      short: 'OOS OP',    color: 'orange' }
+        { id: 'oos_op',      label: 'OOS Cover: OP',      short: 'OOS OP',    color: 'orange' },
+        { id: 'setter_first', label: 'Setter 1st',        short: 'S 1st',     color: 'pink' }
       ];
 
       // 5-1 rotation zone assignments (Zone 1..6) for S1..S6
@@ -1804,6 +1812,28 @@
       }
 
       // Default Neutral Defensive (Base perimeter before opponent attack location is known)
+      function buildDefaultSetterFirst(rotId) {
+        const zMap = ROTATION_ZONES[rotId];
+        const coords = {};
+        for (let z = 1; z <= 6; z++) {
+          const r = zMap[z];
+          if (r === 'S') {
+            // Setter dug/received 1st ball -> back/mid passing spot
+            coords[r] = { x: z === 5 ? 0.24 : z === 6 ? 0.50 : 0.76, y: 0.70 };
+          } else if (r === 'OH1' || r === 'OH2') {
+            coords[r] = { x: z <= 4 && z >= 2 ? 0.20 : 0.30, y: z <= 4 && z >= 2 ? 0.30 : 0.58 };
+          } else if (r === 'OP') {
+            // Opposite steps slightly toward setting area for OOS 2nd contact
+            coords[r] = { x: 0.68, y: 0.26 };
+          } else if (r === 'MB1' || r === 'MB2') {
+            coords[r] = { x: 0.50, y: z <= 4 && z >= 2 ? 0.22 : 0.76 };
+          } else {
+            coords[r] = { x: 0.50, y: 0.55 };
+          }
+        }
+        return coords;
+      }
+
       function buildDefaultNeutralDefense(rotId) {
         const zMap = ROTATION_ZONES[rotId];
         return {
@@ -2131,6 +2161,15 @@
         }
         const isBackRow = zone === 1 || zone === 5 || zone === 6;
         const isMB = slotId === 'MB1' || slotId === 'MB2';
+        const phaseKey = state.editor?.phase || 'reception';
+        const ovKey = `${rotId}_${phaseKey}_${slotId}`;
+        if (isMB && state.editor?.mbLibOverrides && Object.prototype.hasOwnProperty.call(state.editor.mbLibOverrides, ovKey)) {
+          const forceLib = !!state.editor.mbLibOverrides[ovKey];
+          if (forceLib) {
+            return { ...state.roster.L, slotId: 'L', originalSlot: slotId, zone, isLiberoSwap: true };
+          }
+          return { ...state.roster[slotId], slotId, originalSlot: slotId, zone, isLiberoSwap: false };
+        }
         // Libero replaces back-row MB when enabled (and not actively serving)
         const isServing = state.live.servingSide === 'home' && zone === 1 && state.live.rotation === rotId;
         if (liberoEnabled && isMB && isBackRow && !isServing) {
@@ -2444,7 +2483,7 @@
           const norm = coords[slotId] || BASE_ZONE_COORDS[1];
           const pt = toSvg(norm, box);
           const pl = getDisplayPlayer(slotId, rotId, liberoOn);
-          const theme = POS_COLORS[pl.pos] || POS_COLORS.OH;
+          const theme = pl.isLiberoSwap ? POS_COLORS.L : (POS_COLORS[pl.pos] || POS_COLORS.OH);
 
           if (!g) {
             g = createSvgEl('g', {
@@ -2474,6 +2513,20 @@
             if (onTokenClick) {
               g.addEventListener('click', () => onTokenClick(slotId, pl));
             }
+            if (mode === 'editor' && (slotId === 'MB1' || slotId === 'MB2')) {
+              g.addEventListener('dblclick', (e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                if (!state.editor.mbLibOverrides) state.editor.mbLibOverrides = {};
+                const ovKey = `${rotId}_${state.editor.phase || 'reception'}_${slotId}`;
+                const curDisplay = getDisplayPlayer(slotId, rotId, liberoOn);
+                state.editor.mbLibOverrides[ovKey] = !curDisplay.isLiberoSwap;
+                if (typeof renderEditor === 'function') renderEditor();
+                if (typeof showToast === 'function') {
+                  showToast(`${slotId} → ${state.editor.mbLibOverrides[ovKey] ? 'Libero (L)' : slotId}`);
+                }
+              });
+            }
             layer.appendChild(g);
             if (draggable) attachDrag(g, box, slotId, onDragEnd);
           }
@@ -2484,7 +2537,7 @@
           const numEl = g.querySelector('.token-num');
           const posEl = g.querySelector('.token-pos');
           if (mode === 'editor') {
-            const roleLbl = pl.isLibero ? 'L' : slotId;
+            const roleLbl = pl.isLiberoSwap ? 'L' : slotId;
             numEl.textContent = roleLbl;
             numEl.setAttribute('y', '0');
             numEl.setAttribute('font-size', roleLbl.length >= 3 ? '11.5' : '13.5');
@@ -2501,7 +2554,7 @@
           const activePhase = mode === 'editor' ? state.editor.phase : state.live.phase;
           const isBlocker = getBlockers(rotId, activePhase).includes(slotId);
           g.querySelector('.token-blk-tag').setAttribute('opacity', isBlocker ? '1' : '0');
-          g.querySelector('.token-ring').setAttribute('stroke', isBlocker ? '#22d3ee' : '#ffffff');
+          g.querySelector('.token-ring').setAttribute('stroke', isBlocker ? '#22d3ee' : (pl.isLiberoSwap ? '#fde68a' : '#ffffff'));
           g.querySelector('.token-ring').setAttribute('stroke-width', isBlocker ? '3.5' : '2.6');
 
           // Highlight active server ring in live mode
@@ -4203,7 +4256,7 @@
           attIS: { tot: 0, pts: 0, err: 0 },
           attOOS: { tot: 0, pts: 0, err: 0 },
           attSq: {},
-          attDist: { frOH: 0, OP: 0, MB: 0, brOH: 0 },
+          attDist: { frOH: 0, OP: 0, MB: 0, brOH: 0, Dump: 0 },
           srvPts: 0, srvTot: 0, srvErr: 0,
           srvOrigins: { Left: 0, Mid: 0, Right: 0 },
           srvSq: {},
@@ -4243,6 +4296,8 @@
         homeFormId: 'default_51',
         awayFormId: 'default_51',
         firstServe: 'home',
+        lastSetFirstServe: null,
+        firstServeHint: '',
         serving: 'home',
         setNum: 1,
         setsHome: 0,
@@ -4257,10 +4312,14 @@
         awayLineup: [],
         homeSubs: 0,
         awaySubs: 0,
+        subPairs: { home: [], away: [] }, // FIVB pairing: { starterId, starterNum, subId, subNum, slotKey, status: 'active'|'closed' }
         liberoMode: 'auto', // 'auto' | 'manual'
         lib1Id: null,
         lib2Id: null,
         activeLibId: null,
+        libTargetSlots: { home: ['MB1', 'MB2'], away: ['MB1', 'MB2'] },
+        libServingReturn: { home: {}, away: {} }, // remembers whether a player was libbed before serving
+        manualLibOverrides: { home: {}, away: {} }, // { [slotKey]: 'on' | 'off' }
         // Current court phases
         homePhase: 'neutral_def',
         awayPhase: 'reception',
@@ -4277,7 +4336,9 @@
         ballTrail: [],
         blockTouched: null,
         pendingAttack: null, // { attSide, attPl, sq, defSide, isDump }
+        blockContext: null, // { kind: 'soft'|'cover', attSide, defSide, attPl, sysKey, setSystem, attDistKey, origSq, defBlockerId }
         lastDig: null, // { side, playerId, graded }
+        pointReasonAllocated: false,
         lastSubKey: null,
         recentSubs: [],
         doubleSubActive: { home: false, away: false },
@@ -4320,8 +4381,15 @@
           setsHome: ML.setsHome, setsAway: ML.setsAway, setNum: ML.setNum,
           serving: ML.serving, homeRot: ML.homeRot, awayRot: ML.awayRot,
           homeLineup: ML.homeLineup, awayLineup: ML.awayLineup,
+          homeSubs: ML.homeSubs, awaySubs: ML.awaySubs,
+          subPairs: ML.subPairs, doubleSubActive: ML.doubleSubActive,
+          recentSubs: ML.recentSubs,
+          libTargetSlots: ML.libTargetSlots,
+          libServingReturn: ML.libServingReturn,
+          manualLibOverrides: ML.manualLibOverrides,
           homePhase: ML.homePhase, awayPhase: ML.awayPhase,
-          stats: ML.stats, log: ML.log, hitLog: ML.hitLog, serveLog: ML.serveLog, lastSetSystem: ML.lastSetSystem
+          stats: ML.stats, log: ML.log, hitLog: ML.hitLog, serveLog: ML.serveLog,
+          lastSetSystem: ML.lastSetSystem, lastAttackType: ML.lastAttackType
         }));
         if (ML.history.length > 35) ML.history.shift();
       }
@@ -4432,6 +4500,15 @@
         const renderPS = () => {
           document.getElementById('psServeHomeBtn').className = `px-4 py-1.5 rounded-md text-xs font-bold transition ${ML.firstServe === 'home' ? 'bg-sky-600 text-white' : 'text-slate-400 hover:text-white'}`;
           document.getElementById('psServeAwayBtn').className = `px-4 py-1.5 rounded-md text-xs font-bold transition ${ML.firstServe === 'away' ? 'bg-rose-600 text-white' : 'text-slate-400 hover:text-white'}`;
+          const fsHint = document.getElementById('psFirstServeHint');
+          if (fsHint) {
+            if (ML.firstServeHint) {
+              fsHint.textContent = ML.firstServeHint;
+              fsHint.classList.remove('hidden');
+            } else {
+              fsHint.classList.add('hidden');
+            }
+          }
           document.getElementById('psLibAutoBtn').className = `px-2.5 py-1 rounded text-[11px] font-bold transition ${ML.liberoMode === 'auto' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'}`;
           document.getElementById('psLibManualBtn').className = `px-2.5 py-1 rounded text-[11px] font-bold transition ${ML.liberoMode === 'manual' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'}`;
 
@@ -4475,6 +4552,31 @@
               wrap.appendChild(b);
             });
           });
+
+          // Libero target slot selector (defaults to MB1 & MB2)
+          const libTargetWrap = document.getElementById('psLibTargetPicker');
+          if (libTargetWrap) {
+            if (!ML.libTargetSlots) ML.libTargetSlots = { home: ['MB1', 'MB2'], away: ['MB1', 'MB2'] };
+            if (!Array.isArray(ML.libTargetSlots.home)) ML.libTargetSlots.home = ['MB1', 'MB2'];
+            libTargetWrap.innerHTML = '';
+            SLOT_KEYS.forEach(sk => {
+              const active = ML.libTargetSlots.home.includes(sk);
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.textContent = sk;
+              b.className = `px-2 py-1 rounded-md text-[10px] font-bold border transition ${
+                active ? 'bg-amber-500/25 text-amber-200 border-amber-400/60' : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-white'
+              }`;
+              b.addEventListener('click', () => {
+                const arr = ML.libTargetSlots.home;
+                const i = arr.indexOf(sk);
+                if (i >= 0) arr.splice(i, 1);
+                else arr.push(sk);
+                renderPS(); renderMatchCourt();
+              });
+              libTargetWrap.appendChild(b);
+            });
+          }
 
           // Home First 6 Court Drag & Drop (3x2 grid: Z4 Z3 Z2 / Z5 Z6 Z1)
           const lg = document.getElementById('psLineupGrid');
@@ -4653,14 +4755,9 @@
           courtOrder.forEach(slotIdx => {
             const cur = ML.homeLineup[slotIdx] || null;
             const isLib = cur && (cur.id === ML.lib1Id || cur.id === ML.lib2Id || cur.pos === 'L');
-            const zoneNum = slotIdx + 1;
             const box = document.createElement('div');
             box.dataset.slotIdx = String(slotIdx);
             box.className = 'ps-drop-box rounded-xl border-2 border-dashed border-slate-700 bg-slate-800/70 p-2 flex flex-col items-center justify-center gap-1 min-h-[96px] cursor-pointer';
-            box.innerHTML = `<div class="w-full flex items-center justify-between text-[9px] font-extrabold leading-none">
-              <span class="text-sky-400">${SLOT_KEYS[slotIdx]}</span>
-              <span class="text-slate-400">Z${zoneNum}</span>
-            </div>`;
             box.addEventListener('click', (e) => {
               if (e.target.closest('.setup-bubble')) return;
               if (psState.selectedTrayId) assignToSlot(slotIdx, psState.selectedTrayId);
@@ -4719,6 +4816,7 @@
 
         const syncPreviewCourt = () => {
           ML.serving = ML.firstServe;
+          ML.lastSetFirstServe = ML.firstServe;
           ML.homeRot = detectStartingRotationFromLineup(ML.homeLineup);
           ML.awayRot = detectStartingRotationFromLineup(ML.awayLineup);
           const rotBadge = document.getElementById('psAutoRotBadge');
@@ -4728,8 +4826,8 @@
           renderMatchCourt();
         };
 
-        document.getElementById('psServeHomeBtn').onclick = () => { ML.firstServe = 'home'; renderPS(); syncPreviewCourt(); };
-        document.getElementById('psServeAwayBtn').onclick = () => { ML.firstServe = 'away'; renderPS(); syncPreviewCourt(); };
+        document.getElementById('psServeHomeBtn').onclick = () => { ML.firstServe = 'home'; ML.firstServeHint = ML.setNum >= 2 ? 'Manual override' : ''; renderPS(); syncPreviewCourt(); };
+        document.getElementById('psServeAwayBtn').onclick = () => { ML.firstServe = 'away'; ML.firstServeHint = ML.setNum >= 2 ? 'Manual override' : ''; renderPS(); syncPreviewCourt(); };
         document.getElementById('psLibAutoBtn').onclick = () => { ML.liberoMode = 'auto'; renderPS(); renderMatchCourt(); };
         document.getElementById('psLibManualBtn').onclick = () => { ML.liberoMode = 'manual'; renderPS(); renderMatchCourt(); };
 
@@ -4808,6 +4906,10 @@
           ML.homeRot = detectStartingRotationFromLineup(ML.homeLineup);
           ML.awayRot = detectStartingRotationFromLineup(ML.awayLineup);
           ML.homeSubs = 0; ML.awaySubs = 0;
+          ML.subPairs = { home: [], away: [] };
+          ML.libServingReturn = { home: {}, away: {} };
+          ML.manualLibOverrides = { home: {}, away: {} };
+          if (!ML.libTargetSlots) ML.libTargetSlots = { home: ['MB1', 'MB2'], away: ['MB1', 'MB2'] };
           ML.recentSubs = [];
           ML.doubleSubActive = { home: false, away: false };
           ML.quickPosTarget = null;
@@ -4820,6 +4922,7 @@
 
         ML.scoreHome = 0; ML.scoreAway = 0;
         ML.homeSubs = 0; ML.awaySubs = 0;
+        ML.subPairs = { home: [], away: [] };
         syncPreviewCourt();
 
         const m = document.getElementById('preSetModal');
@@ -4835,6 +4938,9 @@
         if (f) return f;
         if (phaseId === 'oos_oh' || phaseId === 'oos_ohbr' || phaseId === 'oos_op') {
           return buildDefaultOOSCover(rotId, phaseId);
+        }
+        if (phaseId === 'setter_first') {
+          return buildDefaultSetterFirst(rotId);
         }
         return buildDefaultNeutralDefense(rotId);
       }
@@ -4861,14 +4967,31 @@
           const slotKey = SLOT_KEYS[slotIdx];
           const zone = ((slotIdx - rotIdx + 6) % 6) + 1;
           const isBackRow = zone === 1 || zone === 5 || zone === 6;
-          const isMBSlot = slotKey === 'MB1' || slotKey === 'MB2' || p.pos === 'MB';
-          const isServingMB = side === ML.serving && zone === 1;
+          if (!ML.libTargetSlots) ML.libTargetSlots = { home: ['MB1', 'MB2'], away: ['MB1', 'MB2'] };
+          if (!ML.libServingReturn) ML.libServingReturn = { home: {}, away: {} };
+          if (!ML.manualLibOverrides) ML.manualLibOverrides = { home: {}, away: {} };
+          const targetSlots = ML.libTargetSlots[side] || ['MB1', 'MB2'];
+          const manualOv = ML.manualLibOverrides[side]?.[slotKey];
+          const defaultTarget = targetSlots.includes(slotKey);
+          const isServingZ1 = side === ML.serving && zone === 1;
           let displayPlayer = p;
           let isLiberoOn = false;
 
-          // Strict FIVB: Libero replaces back-row MB (Z1, Z5, Z6) automatically on BOTH Home & Away.
-          // When MB rotates into front row (Z2, Z3, Z4) OR is serving in Z1, MB is ALWAYS on court!
-          if (isMBSlot && isBackRow && !isServingMB) {
+          const wantLibForSlot = manualOv === 'on' ? true : manualOv === 'off' ? false : defaultTarget;
+          if (isServingZ1) {
+            // Remember whether this slot was libbed when entering Z1 to serve
+            if (!Object.prototype.hasOwnProperty.call(ML.libServingReturn[side], slotKey)) {
+              ML.libServingReturn[side][slotKey] = wantLibForSlot;
+            }
+          }
+          const wasLibbedBeforeServe = ML.libServingReturn[side]?.[slotKey];
+          // Strict FIVB: never show Libero serving in Z1; after serving, only re-lib if they were libbed before serving (unless overridden)
+          const shouldReplaceWithLib = isBackRow && !isServingZ1 && (
+            manualOv === 'on' ? true
+            : manualOv === 'off' ? false
+            : (wasLibbedBeforeServe !== undefined ? wasLibbedBeforeServe : defaultTarget)
+          );
+          if (shouldReplaceWithLib) {
             if (side === 'home') {
               const targetLibId = ML.liberoMode === 'auto'
                 ? (ML.homePhase === 'reception' ? (ML.lib1Id || ML.lib2Id) : (ML.lib2Id || ML.lib1Id))
@@ -4879,6 +5002,9 @@
               const awayLib = ML.awayAll.find(x => x.pos === 'L');
               if (awayLib) { displayPlayer = awayLib; isLiberoOn = true; }
             }
+          }
+          if (!isBackRow && Object.prototype.hasOwnProperty.call(ML.libServingReturn[side], slotKey)) {
+            delete ML.libServingReturn[side][slotKey];
           }
 
           // Vertical court mapping:
@@ -4919,6 +5045,7 @@
       function startNextRally() {
         closeQuickPosPopup();
         ML.pendingAttack = null;
+        ML.blockContext = null;
         ML.lastDig = null;
         ML.rallyStep = 'serve';
         ML.touchCount = 0;
@@ -4956,6 +5083,11 @@
           ML.lastDig.graded = true;
         }
         const prevServing = ML.serving;
+        if (!ML.pointReasonAllocated) {
+          const loser = winner === 'home' ? 'away' : 'home';
+          ML.stats[loser].team.teamErr++;
+        }
+        ML.pointReasonAllocated = false;
         if (winner === 'home') ML.scoreHome++; else ML.scoreAway++;
         addMLLog(reason, winner === 'home' ? 'emerald' : 'rose');
 
@@ -4974,6 +5106,12 @@
           addMLLog(`Set ${ML.setNum} finished (${h}-${a})`, 'amber');
           showToast(`Set ${ML.setNum} → ${h > a ? 'HOME' : 'AWAY'} (${h}-${a})`);
           ML.setNum++;
+          if (ML.setNum >= 2 && ML.setNum <= 4 && ML.lastSetFirstServe) {
+            ML.firstServe = ML.lastSetFirstServe === 'home' ? 'away' : 'home';
+            ML.firstServeHint = 'Auto (FIVB alternate) · tap to override';
+          } else if (ML.setNum === 5) {
+            ML.firstServeHint = 'Set 5 coin toss';
+          }
           renderMatchCourt();
           if (ML.setsHome < 3 && ML.setsAway < 3) {
             setTimeout(() => openPreSetModal(), 700);
@@ -5331,7 +5469,7 @@
       };
 
       function getCurrentTouchNum() {
-        if (ML.rallyStep === 'serve') return 1;
+        if (ML.rallyStep === 'serve' || ML.rallyStep === 'block_deflect') return 1;
         if (ML.rallyStep === 'reception') return 2;
         if (ML.rallyStep === 'set') return 3;
         return 4;
@@ -5413,6 +5551,11 @@
             const ballSide = ML.ball.y >= MC.netY ? 'home' : 'away';
             const winner = ballSide === 'home' ? 'away' : 'home';
             const sq = getGridSquare(ML.ball, ballSide);
+            if (ML.rallyStep === 'block_deflect' && ML.blockContext) {
+              resolveBlockDeflectLand(ML.blockContext, sq);
+              lastTap = 0;
+              return;
+            }
             if (ML.pendingAttack && winner === ML.pendingAttack.attSide) {
               const pa = ML.pendingAttack;
               ML.pendingAttack = null;
@@ -5431,12 +5574,30 @@
               const setterOnCourt = getCourtPlayers(ML.activeSide).find(cp => cp.player.pos === 'S');
               const dumpPl = setterOnCourt?.player || ML.lastHitter?.player || null;
               ML.pendingAttack = null;
+              ML.lastAttackType = 'Dump';
               logAttackOutcome(ML.activeSide, dumpPl, 'kill', sq);
               lastTap = 0;
               return;
             }
+            if (ML.rallyStep === 'serve') {
+              const srvSide = ML.serving;
+              const recSide = srvSide === 'home' ? 'away' : 'home';
+              const srvPlayer = getCourtPlayers(srvSide).find(p => p.zone === 1)?.player;
+              const srvSq = getGridSquare(ML.ball, recSide);
+              const originZone = getBaselineOriginZone(srvSide, ML.serverX);
+              ML.pendingAttack = null;
+              if (winner === srvSide) {
+                recordServeStats(srvSide, srvPlayer, originZone, srvSq, 'ace');
+                awardMatchPoint(srvSide, `#${srvPlayer?.number || '?'} Ace (double-tap${srvSq ? ' · Sq ' + srvSq : ''})`);
+              } else {
+                recordServeStats(srvSide, srvPlayer, originZone, srvSq, 'err');
+                awardMatchPoint(recSide, `${srvSide.toUpperCase()} serve err (double-tap)`);
+              }
+              lastTap = 0;
+              return;
+            }
             ML.pendingAttack = null;
-            awardMatchPoint(winner, `Dead ball (double-tap) → ${winner.toUpperCase()} pt`);
+            awardMatchPoint(winner, `Dead ball / Opp Err (${winner.toUpperCase()} pt)`);
             lastTap = 0;
             return;
           }
@@ -5553,6 +5714,47 @@
           return;
         }
 
+        // 1a. POST-BLOCK DEFLECTION (Soft Block / Cover) -> Ball dragged to digger/coverer OR lands
+        if (ML.rallyStep === 'block_deflect' && ML.blockContext) {
+          const bc = ML.blockContext;
+          const playSide = bc.kind === 'cover' ? bc.attSide : bc.defSide;
+          const playBox = playSide === 'home' ? MC.home : MC.away;
+          const landSq = getGridSquare(pt, playSide) || bc.origSq;
+          const nearDigger = findNearestPlayer(pt, playSide, 44);
+          if (dropSide === playSide && nearDigger) {
+            // Directly dropped onto a player -> immediate 1st dig/cover touch + transition to default offensive/defensive setup
+            completeBlockDeflectDig(bc, nearDigger, landSq);
+            return;
+          }
+          if (dropSide === playSide && !isInBox(pt, playBox)) {
+            if (bc.kind === 'soft') {
+              showMLPopup([
+                { label: 'OUT · Block Out (Attack Pt)', cls: 'bg-emerald-600 hover:bg-emerald-500 text-white', onClick: () => resolveBlockDeflectLand(bc, landSq) },
+                { label: 'Dug → In Play', cls: 'bg-sky-600 hover:bg-sky-500 text-white', onClick: () => completeBlockDeflectDig(bc, findNearestPlayer(pt, playSide, 80), landSq) }
+              ]);
+            } else {
+              showMLPopup([
+                { label: 'Block Pt (out)', cls: 'bg-indigo-600 hover:bg-indigo-500 text-white', onClick: () => resolveBlockDeflectLand(bc, landSq) },
+                { label: 'Covered → In Play', cls: 'bg-sky-600 hover:bg-sky-500 text-white', onClick: () => completeBlockDeflectDig(bc, findNearestPlayer(pt, playSide, 80), landSq) }
+              ]);
+            }
+            return;
+          }
+          // Dropped on court away from a player -> choose land outcome or dig/cover
+          if (bc.kind === 'soft') {
+            showMLPopup([
+              { label: `IN · Sq ${landSq || '?'} (Attack Pt)`, cls: 'bg-emerald-600 hover:bg-emerald-500 text-white', onClick: () => resolveBlockDeflectLand(bc, landSq) },
+              { label: 'Dug → In Play', cls: 'bg-sky-600 hover:bg-sky-500 text-white', onClick: () => completeBlockDeflectDig(bc, findNearestPlayer(pt, playSide, 80), landSq) }
+            ]);
+          } else {
+            showMLPopup([
+              { label: 'Block Pt (un-covered)', cls: 'bg-indigo-600 hover:bg-indigo-500 text-white', onClick: () => resolveBlockDeflectLand(bc, landSq) },
+              { label: 'Covered → In Play', cls: 'bg-sky-600 hover:bg-sky-500 text-white', onClick: () => completeBlockDeflectDig(bc, findNearestPlayer(pt, playSide, 80), landSq) }
+            ]);
+          }
+          return;
+        }
+
         // 1b. NON-3-TOUCH CROSS-NET PLAY (2-touch setter dump = trackable attack; 1-touch overpass/free ball = 1st touch reset)
         const dStart = ML.lastDragStart;
         const crossedMidline = dStart && ((dStart.y >= MC.netY) !== (pt.y >= MC.netY));
@@ -5581,9 +5783,10 @@
               const setterOnCourt = getCourtPlayers(fromSide).find(cp => cp.player.pos === 'S');
               const dumpPl = (nearStart?.player?.pos === 'S' ? nearStart.player : setterOnCourt?.player) || nearStart?.player || null;
               if (isInBox(pt, box)) {
+                ML.lastAttackType = 'Dump';
                 ML.pendingAttack = { attSide: fromSide, attPl: dumpPl, sq: dumpSq, defSide: dropSide, isDump: true };
                 showMLPopup([
-                  { label: `IN · Sq ${dumpSq} (Dump Pt)`, cls: 'bg-emerald-600 hover:bg-emerald-500 text-white', onClick: () => { ML.pendingAttack = null; logAttackOutcome(fromSide, dumpPl, 'kill', dumpSq); } },
+                  { label: `IN · Sq ${dumpSq} (Dump Pt)`, cls: 'bg-emerald-600 hover:bg-emerald-500 text-white', onClick: () => { ML.pendingAttack = null; ML.lastAttackType = 'Dump'; logAttackOutcome(fromSide, dumpPl, 'kill', dumpSq); } },
                   { label: 'Keep in Play (1st)', cls: 'bg-sky-600 hover:bg-sky-500 text-white', onClick: () => { ML.pendingAttack = null;
                     if (dumpPl) {
                       const sk = ML.lastSetSystem === 'OOS' ? 'attOOS' : 'attIS';
@@ -5598,7 +5801,7 @@
                 ]);
               } else {
                 showMLPopup([
-                  { label: 'OUT (Dump Err)', cls: 'bg-rose-600 hover:bg-rose-500 text-white', onClick: () => logAttackOutcome(fromSide, dumpPl, 'err', dumpSq) },
+                  { label: 'OUT (Dump Err)', cls: 'bg-rose-600 hover:bg-rose-500 text-white', onClick: () => { ML.lastAttackType = 'Dump'; logAttackOutcome(fromSide, dumpPl, 'err', dumpSq); } },
                   { label: 'Keep in Play (1st)', cls: 'bg-sky-600 hover:bg-sky-500 text-white', onClick: () => resetToFirstTouch(`Saved dump → ${dropSide.toUpperCase()} 1st`) }
                 ]);
               }
@@ -5708,26 +5911,39 @@
           const defBlocker = findNearestPlayer(pt, defSide, 36);
           const attPl = ML.lastHitter?.player;
 
-          const continueAfterBlock = (newSide, labelText) => {
-            if (attPl) {
-              const sk = ML.lastSetSystem === 'OOS' ? 'attOOS' : 'attIS';
-              ML.stats[attSide].team.attTot++;
-              ML.stats[attSide].team[sk].tot++;
-              bumpSq(ML.stats[attSide].team.attSq, sq, 'dug');
-              const di = getIndv(attSide, attPl.id);
-              di.attTot++;
-              di[sk].tot++;
-              bumpSq(di.attSq, sq, 'dug');
-            }
+          const continueAfterBlock = (newSide, labelText, kind) => {
+            // Defer committing attTot/attSq until the ball is either dug/covered or lands (prevents double-counting!)
+            ML.blockContext = {
+              kind,
+              attSide,
+              defSide,
+              attPl,
+              sysKey: ML.lastSetSystem === 'OOS' ? 'attOOS' : 'attIS',
+              setSystem: ML.lastSetSystem,
+              attDistKey: ML.lastAttackType || null,
+              origSq: sq,
+              defBlockerId: defBlocker?.player?.id || null
+            };
             ML.blockTouched = null;
+            ML.pendingAttack = null;
             ML.activeSide = newSide;
-            ML.touchCount = 1;
-            ML.rallyStep = 'reception';
-            ML.lastSetSystem = 'IS';
-            if (newSide === 'home') { ML.homePhase = 'sideout'; ML.awayPhase = 'neutral_def'; }
-            else { ML.awayPhase = 'sideout'; ML.homePhase = 'neutral_def'; }
-            addMLLog(labelText, 'amber');
-            updateMLStatus(`1st touch (${newSide.toUpperCase()}) — drag ball to set`);
+            // Does not count as a touch; both teams RETAIN their current formations until the next touch
+            ML.touchCount = 0;
+            ML.rallyStep = 'block_deflect';
+            // Start a fresh ball path anchored right at the block contact
+            ML.ballTrail = [];
+            if (defBlocker) {
+              ML.ball = {
+                x: defBlocker.sx,
+                y: newSide === 'home' ? Math.max(MC.netY + 14, defBlocker.sy) : Math.min(MC.netY - 14, defBlocker.sy)
+              };
+            }
+            addMLLog(labelText, kind === 'cover' ? 'amber' : 'sky');
+            updateMLStatus(
+              kind === 'cover'
+                ? `Cover → drag ball to ${attSide.toUpperCase()} cover player or landing spot`
+                : `Soft block → drag ball to ${defSide.toUpperCase()} digger or landing spot`
+            );
             renderMatchCourt();
           };
 
@@ -5741,6 +5957,7 @@
                   ML.stats[defSide].team.blkPts++;
                   getIndv(defSide, defBlocker.player.id).blkPts++;
                   ML.blockTouched = null;
+                  ML.pendingAttack = null;
                   logAttackOutcome(attSide, attPl, 'blocked', sq, defSide);
                 }
               },
@@ -5749,18 +5966,19 @@
                 cls: 'bg-emerald-600 hover:bg-emerald-500 text-white',
                 onClick: () => {
                   ML.blockTouched = null;
+                  ML.pendingAttack = null;
                   logAttackOutcome(attSide, attPl, 'kill', sq);
                 }
               },
               {
-                label: 'Def 1st',
+                label: 'Soft Block',
                 cls: 'bg-sky-600 hover:bg-sky-500 text-white',
-                onClick: () => continueAfterBlock(defSide, `Block touch → ${defSide.toUpperCase()} 1st`)
+                onClick: () => continueAfterBlock(defSide, `Soft block → ${defSide.toUpperCase()} 1st`, 'soft')
               },
               {
-                label: 'Att Cover',
+                label: 'Cover',
                 cls: 'bg-amber-500 text-slate-950 hover:bg-amber-400',
-                onClick: () => continueAfterBlock(attSide, `Block covered → ${attSide.toUpperCase()} 1st`)
+                onClick: () => continueAfterBlock(attSide, `Cover → ${attSide.toUpperCase()} 1st`, 'cover')
               }
             ]);
             return;
@@ -5799,9 +6017,11 @@
                 ML.activeSide = dropSide;
                 ML.touchCount = 1;
                 ML.rallyStep = 'reception';
-                if (dropSide === 'home') { ML.homePhase = 'sideout'; ML.awayPhase = 'neutral_def'; }
-                else { ML.awayPhase = 'sideout'; ML.homePhase = 'neutral_def'; }
-                addMLLog(`Dug at Sq ${sq}${diggerCp ? ' #' + diggerCp.player.number : ''}`, 'sky');
+                const setterDugBtn = !!(diggerCp && (diggerCp.player.pos === 'S' || playerHasRole(diggerCp.player, 'S')));
+                const btnNextPhase = setterDugBtn ? 'setter_first' : 'sideout';
+                if (dropSide === 'home') { ML.homePhase = btnNextPhase; ML.awayPhase = 'neutral_def'; }
+                else { ML.awayPhase = btnNextPhase; ML.homePhase = 'neutral_def'; }
+                addMLLog(`${setterDugBtn ? 'Setter 1st dig' : 'Dug'} at Sq ${sq}${diggerCp ? ' #' + diggerCp.player.number : ''}`, setterDugBtn ? 'amber' : 'sky');
                 renderMatchCourt();
               }}
             ]);
@@ -5821,8 +6041,8 @@
       function recordServeStats(srvSide, srvPlayer, originZone, sq, outcome, recGrade = null) {
         const st = ML.stats[srvSide].team;
         st.srvTot++;
-        if (outcome === 'ace') st.srvPts++;
-        if (outcome === 'err') st.srvErr++;
+        if (outcome === 'ace') { st.srvPts++; ML.pointReasonAllocated = true; }
+        if (outcome === 'err') { st.srvErr++; ML.pointReasonAllocated = true; }
         if (originZone && st.srvOrigins[originZone] !== undefined) st.srvOrigins[originZone]++;
         if (sq) {
           if (!st.srvSq[sq]) st.srvSq[sq] = { tot: 0, ace: 0, err: 0 };
@@ -5931,9 +6151,12 @@
         const label = grade === 'pos' ? '+ve' : grade === 'eq' ? '=' : grade === 'neg' ? '-ve' : '*-ve';
         addMLLog(`Srv ${oz}${sq ? '→Sq' + sq : ''} · Rec ${label}${receiver ? ' #' + receiver.number : ''}`, grade === 'star' ? 'rose' : 'sky');
 
-        // Shift receiving side -> Neutral Offensive (sideout), serving side -> Neutral Defensive
-        if (recSide === 'home') { ML.homePhase = 'sideout'; ML.awayPhase = 'neutral_def'; }
-        else { ML.awayPhase = 'sideout'; ML.homePhase = 'neutral_def'; }
+        // Shift receiving side -> Setter 1st if setter took the serve, else Neutral Offensive (sideout)
+        const setterReceived = !!(receiver && (receiver.pos === 'S' || playerHasRole(receiver, 'S')));
+        const recPhase = setterReceived ? 'setter_first' : 'sideout';
+        if (recSide === 'home') { ML.homePhase = recPhase; ML.awayPhase = 'neutral_def'; }
+        else { ML.awayPhase = recPhase; ML.homePhase = 'neutral_def'; }
+        if (setterReceived) addMLLog(`Setter 1st (#${receiver.number}) → OOS ready`, 'amber');
 
         ML.activeSide = recSide;
         ML.touchCount = 1;
@@ -5949,6 +6172,60 @@
         map[sq].tot++;
         if (outcome === 'kill') map[sq].pts++;
         if (outcome === 'err' || outcome === 'blocked') map[sq].err++;
+      }
+
+      function completeBlockDeflectDig(bc, diggerCp, sq) {
+        if (!bc) return;
+        const digSide = bc.kind === 'cover' ? bc.attSide : bc.defSide;
+        // Commit original attack attempt exactly ONCE as 'dug'
+        if (bc.attPl) {
+          const t = ML.stats[bc.attSide].team;
+          t.attTot++;
+          t[bc.sysKey].tot++;
+          if (bc.attDistKey && t.attDist[bc.attDistKey] !== undefined) t.attDist[bc.attDistKey]++;
+          bumpSq(t.attSq, sq || bc.origSq, 'dug');
+          const di = getIndv(bc.attSide, bc.attPl.id);
+          di.attTot++;
+          di[bc.sysKey].tot++;
+          bumpSq(di.attSq, sq || bc.origSq, 'dug');
+        }
+        // Record 1st dig / cover touch on digging side
+        ML.stats[digSide].team.digTot = (ML.stats[digSide].team.digTot || 0) + 1;
+        if (diggerCp) {
+          const dg = getIndv(digSide, diggerCp.player.id);
+          dg.digTot = (dg.digTot || 0) + 1;
+        }
+        ML.lastDig = { side: digSide, playerId: diggerCp?.player?.id || null, graded: false };
+        ML.blockContext = null;
+        ML.pendingAttack = null;
+        ML.activeSide = digSide;
+        ML.touchCount = 1;
+        ML.rallyStep = 'reception';
+        ML.lastSetSystem = 'IS';
+        // NOW transition formations: digging/covering side -> default offensive setup (setter beside net), opp -> default def
+        const setterDug = !!(diggerCp && (diggerCp.player.pos === 'S' || playerHasRole(diggerCp.player, 'S')));
+        const offPhase = setterDug ? 'setter_first' : 'sideout';
+        if (digSide === 'home') { ML.homePhase = offPhase; ML.awayPhase = 'neutral_def'; }
+        else { ML.awayPhase = offPhase; ML.homePhase = 'neutral_def'; }
+        const kindLabel = bc.kind === 'cover' ? 'Cover' : 'Soft block dug';
+        addMLLog(`${setterDug ? 'Setter 1st dig' : kindLabel}${diggerCp ? ' #' + diggerCp.player.number : ''}`, setterDug ? 'amber' : 'sky');
+        updateMLStatus(`Drag ball to set (2nd touch · ${digSide.toUpperCase()})`);
+        renderMatchCourt();
+      }
+
+      function resolveBlockDeflectLand(bc, sq) {
+        if (!bc) return;
+        ML.blockContext = null;
+        ML.pendingAttack = null;
+        ML.lastSetSystem = bc.setSystem || ML.lastSetSystem;
+        ML.lastAttackType = bc.attDistKey || ML.lastAttackType;
+        if (bc.kind === 'soft') {
+          logAttackOutcome(bc.attSide, bc.attPl, 'kill', sq || bc.origSq);
+        } else {
+          ML.stats[bc.defSide].team.blkPts++;
+          if (bc.defBlockerId) getIndv(bc.defSide, bc.defBlockerId).blkPts++;
+          logAttackOutcome(bc.attSide, bc.attPl, 'blocked', sq || bc.origSq, bc.defSide);
+        }
       }
 
       function logAttackOutcome(attSide, attPl, outcome, sq, blockWinner = null) {
@@ -5970,15 +6247,18 @@
         if (outcome === 'kill') {
           t.attPts++;
           t[sysKey].pts++;
+          ML.pointReasonAllocated = true;
           if (ind) { ind.attPts++; ind[sysKey].pts++; }
           awardMatchPoint(attSide, `#${attPl?.number || '?'} Kill (${ML.lastSetSystem}${sq ? ' · Sq ' + sq : ''})`);
         } else if (outcome === 'err') {
           t.attErr++;
           t[sysKey].err++;
+          ML.pointReasonAllocated = true;
           if (ind) { ind.attErr++; ind[sysKey].err++; }
           awardMatchPoint(attSide === 'home' ? 'away' : 'home', `#${attPl?.number || '?'} Att Err (${ML.lastSetSystem})`);
         } else if (outcome === 'blocked') {
           t[sysKey].err++;
+          ML.pointReasonAllocated = true;
           if (ind) ind[sysKey].err++;
           awardMatchPoint(blockWinner || (attSide === 'home' ? 'away' : 'home'), `Block Pt vs #${attPl?.number || '?'} (${ML.lastSetSystem})`);
         }
@@ -6069,7 +6349,7 @@
                 if (!cur) return;
                 if (ML.faultMode) {
                   const opp = cur.side === 'home' ? 'away' : 'home';
-                  ML.stats[cur.side].team.teamErr++;
+                  ML.stats[cur.side].team.teamErr++; ML.pointReasonAllocated = true;
                   const f = ML.faultMode;
                   ML.faultMode = null;
                   document.getElementById('mlFaultBanner').classList.add('hidden');
@@ -6156,6 +6436,15 @@
                   const pt = svgPt(svg, e);
                   const distToBall = Math.hypot(pt.x - ML.ball.x, pt.y - ML.ball.y);
                   if (distToBall <= 52) {
+                    if (ML.rallyStep === 'block_deflect' && ML.blockContext) {
+                      const expectedSide = ML.blockContext.kind === 'cover' ? ML.blockContext.attSide : ML.blockContext.defSide;
+                      if (cur.side === expectedSide) {
+                        hideMLPopup();
+                        completeBlockDeflectDig(ML.blockContext, cur, getGridSquare(ML.ball, expectedSide));
+                        showToast(`${ML.blockContext ? 'Dig' : (ML.lastDig ? '1st touch' : 'Dig')} logged (#${cur.player.number})`);
+                        return;
+                      }
+                    }
                     const defSide = cur.side;
                     const pa = ML.pendingAttack;
                     const attSide = pa ? pa.attSide : (ML.activeSide !== defSide ? ML.activeSide : null);
@@ -6185,9 +6474,11 @@
                       ML.touchCount = 1;
                       ML.rallyStep = 'reception';
                       ML.lastSetSystem = 'IS';
-                      if (defSide === 'home') { ML.homePhase = 'sideout'; ML.awayPhase = 'neutral_def'; }
-                      else { ML.awayPhase = 'sideout'; ML.homePhase = 'neutral_def'; }
-                      addMLLog(`Dig attempt #${cur.player.number}${digSq ? ' (Sq ' + digSq + ')' : ''}`, 'sky');
+                      const setterDug = cur.player && (cur.player.pos === 'S' || playerHasRole(cur.player, 'S'));
+                      const nextDefPhase = setterDug ? 'setter_first' : 'sideout';
+                      if (defSide === 'home') { ML.homePhase = nextDefPhase; ML.awayPhase = 'neutral_def'; }
+                      else { ML.awayPhase = nextDefPhase; ML.homePhase = 'neutral_def'; }
+                      addMLLog(`${setterDug ? 'Setter 1st dig' : 'Dig attempt'} #${cur.player.number}${digSq ? ' (Sq ' + digSq + ')' : ''}`, setterDug ? 'amber' : 'sky');
                       showToast(`Dig logged (#${cur.player.number})`);
                       updateMLStatus(`1st touch (${defSide.toUpperCase()}) — drag ball to set`);
                       renderMatchCourt();
@@ -6279,8 +6570,37 @@
         if (sIdx === -1 || opIdx === -1) return false;
         const sOn = lineup[sIdx];
         const opOn = lineup[opIdx];
+        const pairs = getSubPairs(side);
+        const exhausted = getExhaustedSubIds(side);
+        const curSubs = side === 'home' ? ML.homeSubs : ML.awaySubs;
+
+        if (curSubs + 2 > 6) {
+          showToast(`FIVB limit: need 2 subs left for Double Sub (${curSubs}/6 used)`);
+          return false;
+        }
+
+        // Reversing an active double sub: use the EXACT paired starters from ML.subPairs!
+        if (ML.doubleSubActive[side]) {
+          const pS = pairs.find(x => x.status === 'active' && x.slotKey === 'S');
+          const pOp = pairs.find(x => x.status === 'active' && x.slotKey === 'OP');
+          if (pS && pOp && sOn?.id === pS.subId && opOn?.id === pOp.subId) {
+            pushMLHistory();
+            const ok1 = performSub(side, pS.starterId, pS.subId, { silentDoubleCheck: true, noHistory: true });
+            const ok2 = performSub(side, pOp.starterId, pOp.subId, { silentDoubleCheck: true, noHistory: true });
+            if (ok1 && ok2) {
+              ML.doubleSubActive[side] = false;
+              addMLLog(`Undo Double Sub (S↔OP): #${pS.starterNum}/#${pOp.starterNum}`, 'emerald');
+              showToast(`Reversed Double Sub (${side.toUpperCase()} S ↔ OP)`);
+              closeQuickPosPopup();
+              renderMatchCourt();
+              return true;
+            }
+            return false;
+          }
+        }
+
         const onIds = new Set(lineup.map(x => x.id));
-        const bench = all.filter(p => !onIds.has(p.id) && p.pos !== 'L');
+        const bench = all.filter(p => !onIds.has(p.id) && p.pos !== 'L' && !exhausted.has(p.id));
         const triggerP = all.find(p => p.id === triggerPlayerId);
         let inForS = null, inForOp = null;
         if (triggerP && bench.some(b => b.id === triggerP.id)) {
@@ -6297,17 +6617,25 @@
           inForOp = bench.find(b => b.id !== inForS?.id && playerHasRole(b, 'S'));
         }
         if (!inForS || !inForOp || !sOn || !opOn) {
-          showToast('Need an S and OP on bench for Double Sub');
+          showToast('Need an eligible S and OP on bench for Double Sub');
           return false;
         }
-        performSub(side, inForS.id, sOn.id, { silentDoubleCheck: true });
-        performSub(side, inForOp.id, opOn.id, { silentDoubleCheck: true });
-        ML.doubleSubActive[side] = !ML.doubleSubActive[side];
-        addMLLog(`Double Sub (S↔OP): #${inForS.number}/#${inForOp.number}`, 'sky');
-        showToast(`Double Sub detected (${side.toUpperCase()} S ↔ OP)!`);
-        closeQuickPosPopup();
-        renderMatchCourt();
-        return true;
+        if (pairs.some(x => x.status === 'closed' && (x.starterId === sOn.id || x.starterId === opOn.id))) {
+          showToast('FIVB rule: S or OP already re-entered this set');
+          return false;
+        }
+        pushMLHistory();
+        const ok1 = performSub(side, inForS.id, sOn.id, { silentDoubleCheck: true, noHistory: true });
+        const ok2 = performSub(side, inForOp.id, opOn.id, { silentDoubleCheck: true, noHistory: true });
+        if (ok1 && ok2) {
+          ML.doubleSubActive[side] = true;
+          addMLLog(`Double Sub (S↔OP): #${inForS.number}/#${inForOp.number}`, 'sky');
+          showToast(`Double Sub (${side.toUpperCase()} S ↔ OP)!`);
+          closeQuickPosPopup();
+          renderMatchCourt();
+          return true;
+        }
+        return false;
       }
 
       function openQuickPosPopup(side, player, location, basePlayer = null, slotKey = null) {
@@ -6390,9 +6718,116 @@
           dsBtn.addEventListener('click', () => tryAutoDoubleSubSOp(side, player.id));
           actRow.appendChild(dsBtn);
         }
+        // FIVB quick re-entry shortcut button (for subbed-out starter OR on-court active sub)
+        const pairs = (ML.subPairs && ML.subPairs[side]) || [];
+        if (location === 'bench') {
+          const starterPair = pairs.find(x => x.status === 'active' && x.starterId === player.id);
+          if (starterPair) {
+            const reBtn = document.createElement('button');
+            reBtn.type = 'button';
+            reBtn.className = 'px-2 py-1 rounded-lg bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-400/50 text-[10px] font-extrabold text-emerald-200 transition';
+            reBtn.textContent = `↩ Re-enter for #${starterPair.subNum}`;
+            reBtn.addEventListener('click', () => {
+              closeQuickPosPopup();
+              ML.selectedBench = null;
+              performSub(side, starterPair.starterId, starterPair.subId);
+            });
+            actRow.appendChild(reBtn);
+          }
+        } else if (location === 'court' && basePlayer) {
+          const courtSubPair = pairs.find(x => x.status === 'active' && x.subId === basePlayer.id);
+          if (courtSubPair) {
+            const backBtn = document.createElement('button');
+            backBtn.type = 'button';
+            backBtn.className = 'px-2 py-1 rounded-lg bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-400/50 text-[10px] font-extrabold text-emerald-200 transition';
+            backBtn.textContent = `↩ Sub back #${courtSubPair.starterNum}`;
+            backBtn.addEventListener('click', () => {
+              closeQuickPosPopup();
+              ML.selectedBench = null;
+              performSub(side, courtSubPair.starterId, courtSubPair.subId);
+            });
+            actRow.appendChild(backBtn);
+          }
+        }
+        // Manual in-game Libero replacement (does not count against 6 regular subs)
+        if (location === 'court' && slotKey) {
+          const allSide = side === 'home' ? ML.homeAll : ML.awayAll;
+          const lineupSide = side === 'home' ? ML.homeLineup : ML.awayLineup;
+          const sIdx = SLOT_KEYS.indexOf(slotKey);
+          const rotIdx = Math.max(0, ROTATION_SEQUENCE.indexOf(side === 'home' ? ML.homeRot : ML.awayRot));
+          const zone = sIdx >= 0 ? ((sIdx - rotIdx + 6) % 6) + 1 : 0;
+          const isBackRow = zone === 1 || zone === 5 || zone === 6;
+          const isServingNow = side === ML.serving && zone === 1;
+          const hasLibOnRoster = side === 'home' ? !!(ML.lib1Id || ML.lib2Id) : allSide.some(x => x.pos === 'L');
+          if (isBackRow && !isServingNow && hasLibOnRoster) {
+            if (!ML.manualLibOverrides) ML.manualLibOverrides = { home: {}, away: {} };
+            const isCurrentlyLib = player.pos === 'L' || (basePlayer && basePlayer.id !== player.id);
+            const libBtn = document.createElement('button');
+            libBtn.type = 'button';
+            libBtn.className = 'px-2 py-1 rounded-lg bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/50 text-[10px] font-extrabold text-amber-200 transition';
+            libBtn.textContent = isCurrentlyLib ? 'Libero Out (Restore)' : 'Libero In';
+            libBtn.addEventListener('click', () => {
+              pushMLHistory();
+              ML.manualLibOverrides[side][slotKey] = isCurrentlyLib ? 'off' : 'on';
+              if (ML.libServingReturn?.[side]) {
+                ML.libServingReturn[side][slotKey] = !isCurrentlyLib;
+              }
+              addMLLog(`Libero ${isCurrentlyLib ? 'OUT' : 'IN'} (${slotKey})`, 'amber');
+              showToast(`Libero ${isCurrentlyLib ? 'removed from' : 'replaced'} ${slotKey}`);
+              closeQuickPosPopup();
+              renderMatchCourt();
+            });
+            actRow.appendChild(libBtn);
+          }
+        }
         if (actRow.children.length > 0) pop.appendChild(actRow);
 
         pop.classList.remove('hidden');
+      }
+
+      function getSubPairs(side) {
+        if (!ML.subPairs) ML.subPairs = { home: [], away: [] };
+        if (!ML.subPairs[side]) ML.subPairs[side] = [];
+        return ML.subPairs[side];
+      }
+
+      function getExhaustedSubIds(side) {
+        return new Set(getSubPairs(side).filter(x => x.status === 'closed').map(x => x.subId));
+      }
+
+      function renderSubTracker(side) {
+        const box = document.getElementById(side === 'home' ? 'mlHomeSubTracker' : 'mlAwaySubTracker');
+        if (!box) return;
+        const pairs = getSubPairs(side);
+        box.innerHTML = '';
+        if (!pairs.length) return;
+        pairs.forEach(pair => {
+          const row = document.createElement('div');
+          if (pair.status === 'active') {
+            row.className = 'flex items-center justify-between gap-0.5 px-1 py-0.5 rounded bg-slate-800/90 border border-amber-400/35 text-[8px] font-bold leading-none';
+            const lbl = document.createElement('span');
+            lbl.className = 'text-amber-200 truncate';
+            lbl.textContent = `${pair.subNum}↔${pair.starterNum}`;
+            lbl.title = `#${pair.subNum} in for #${pair.starterNum} (${pair.slotKey}) — click ↩ to re-enter #${pair.starterNum}`;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'px-1 py-0.5 rounded bg-emerald-600/30 hover:bg-emerald-500/50 border border-emerald-400/40 text-emerald-200 text-[8px] font-extrabold leading-none shrink-0 transition';
+            btn.textContent = '↩';
+            btn.title = `Quick re-enter #${pair.starterNum} for #${pair.subNum}`;
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              ML.selectedBench = null;
+              performSub(side, pair.starterId, pair.subId);
+            });
+            row.appendChild(lbl);
+            row.appendChild(btn);
+          } else {
+            row.className = 'flex items-center justify-between gap-0.5 px-1 py-0.5 rounded bg-slate-900/70 border border-slate-700/70 text-[8px] font-bold leading-none opacity-55';
+            row.title = `#${pair.subNum} subbed in & out for #${pair.starterNum} (locked until next set)`;
+            row.innerHTML = `<span class="text-slate-400 line-through">${pair.subNum}↔${pair.starterNum}</span><span class="text-[7px] text-slate-500 font-extrabold">END</span>`;
+          }
+          box.appendChild(row);
+        });
       }
 
       function renderMatchBenches() {
@@ -6400,14 +6835,30 @@
           const pill = document.getElementById(side === 'home' ? 'mlHomeDoubleSubPill' : 'mlAwayDoubleSubPill');
           if (pill) pill.classList.toggle('hidden', !ML.doubleSubActive[side]);
 
+          renderSubTracker(side);
+
+          const pairs = getSubPairs(side);
+          const exhaustedIds = getExhaustedSubIds(side);
           const all = side === 'home' ? ML.homeAll : ML.awayAll;
           const onIds = new Set((side === 'home' ? ML.homeLineup : ML.awayLineup).filter(Boolean).map(x => x.id));
-          const bench = all.filter(p => !onIds.has(p.id));
+          const benchRaw = all.filter(p => !onIds.has(p.id));
+          // Sort: subbed-out starters (re-entry available) & fresh players first, exhausted subs (in & out) faded at the BOTTOM
+          const bench = [...benchRaw].sort((a, b) => {
+            const aEx = exhaustedIds.has(a.id) ? 1 : 0;
+            const bEx = exhaustedIds.has(b.id) ? 1 : 0;
+            if (aEx !== bEx) return aEx - bEx;
+            const aRe = pairs.some(x => x.status === 'active' && x.starterId === a.id) ? 0 : 1;
+            const bRe = pairs.some(x => x.status === 'active' && x.starterId === b.id) ? 0 : 1;
+            return aRe - bRe;
+          });
+
           const wrap = document.getElementById(side === 'home' ? 'mlHomeBench' : 'mlAwayBench');
           if (!wrap) return;
           wrap.innerHTML = '';
           bench.forEach(p => {
-            const sel = ML.selectedBench && ML.selectedBench.side === side && ML.selectedBench.playerId === p.id;
+            const isExhausted = exhaustedIds.has(p.id);
+            const activeStarterPair = !isExhausted ? pairs.find(x => x.status === 'active' && x.starterId === p.id) : null;
+            const sel = !isExhausted && ML.selectedBench && ML.selectedBench.side === side && ML.selectedBench.playerId === p.id;
             const isLib = p.pos === 'L';
             const justOut = ML.lastSubOutKey === `${side}_${p.id}`;
             const bgCls = isLib
@@ -6415,32 +6866,68 @@
               : side === 'home'
                 ? 'bg-sky-600 border-sky-300 text-white'
                 : 'bg-rose-600 border-rose-300 text-white';
+
+            const item = document.createElement('div');
+            item.className = `flex flex-col items-center gap-0.5 ${isExhausted ? 'opacity-35 grayscale select-none' : ''}`;
+
             const chip = document.createElement('div');
-            chip.draggable = true;
-            chip.title = `#${p.number} ${formatPlayerPosTooltip(p)} ${p.name || ''}`;
-            chip.className = `bench-chip rounded-full border-2 flex flex-col items-center justify-center leading-none shadow-md ${bgCls} ${
+            chip.draggable = !isExhausted;
+            chip.title = isExhausted
+              ? `#${p.number} already subbed in & out this set (locked until next set)`
+              : `#${p.number} ${formatPlayerPosTooltip(p)} ${p.name || ''}`;
+            chip.className = `bench-chip relative rounded-full border-2 flex flex-col items-center justify-center leading-none shadow-md ${bgCls} ${
               sel ? 'selected' : ''
-            } ${justOut ? 'sub-pop' : ''}`;
-            chip.innerHTML = `<span class="text-xs font-extrabold">#${p.number}</span><span class="text-[8px] font-bold opacity-90">${p.pos}</span>`;
-            chip.addEventListener('dragstart', (e) => {
-              chip.classList.add('is-dragging');
-              e.dataTransfer.setData('text/plain', JSON.stringify({ side, playerId: p.id }));
-            });
-            chip.addEventListener('dragend', () => chip.classList.remove('is-dragging'));
-            chip.addEventListener('click', () => {
-              if (sel) {
+            } ${justOut ? 'sub-pop' : ''} ${isExhausted ? 'cursor-not-allowed' : ''}`;
+            chip.innerHTML = `<span class="text-xs font-extrabold">#${p.number}</span><span class="text-[8px] font-bold opacity-90">${isExhausted ? 'OUT' : p.pos}</span>`;
+
+            if (!isExhausted) {
+              chip.addEventListener('dragstart', (e) => {
+                chip.classList.add('is-dragging');
+                e.dataTransfer.setData('text/plain', JSON.stringify({ side, playerId: p.id }));
+              });
+              chip.addEventListener('dragend', () => chip.classList.remove('is-dragging'));
+              chip.addEventListener('click', () => {
+                if (sel) {
+                  ML.selectedBench = null;
+                  closeQuickPosPopup();
+                } else {
+                  ML.selectedBench = { side, playerId: p.id };
+                  if (ML.rallyStep === 'serve') {
+                    openQuickPosPopup(side, p, 'bench');
+                  }
+                  if (activeStarterPair) {
+                    showToast(`#${p.number} can only re-enter for #${activeStarterPair.subNum}`);
+                  } else {
+                    showToast(`Tap an on-court ${side.toUpperCase()} player to sub #${p.number}`);
+                  }
+                }
+                renderMatchBenches();
+              });
+            } else {
+              chip.addEventListener('click', () => {
+                showToast(`FIVB rule: #${p.number} already subbed in & out this set`);
+              });
+            }
+
+            item.appendChild(chip);
+
+            // One-tap shortcut button below subbed-out starter to re-enter immediately for their paired sub
+            if (activeStarterPair) {
+              const reBtn = document.createElement('button');
+              reBtn.type = 'button';
+              reBtn.className = 'px-1.5 py-0.5 rounded bg-emerald-600/30 hover:bg-emerald-500/50 border border-emerald-400/50 text-emerald-200 text-[8px] font-extrabold leading-none transition whitespace-nowrap';
+              reBtn.textContent = `↩ #${activeStarterPair.subNum}`;
+              reBtn.title = `Quick sub #${p.number} back in for #${activeStarterPair.subNum}`;
+              reBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
                 ML.selectedBench = null;
                 closeQuickPosPopup();
-              } else {
-                ML.selectedBench = { side, playerId: p.id };
-                if (ML.rallyStep === 'serve') {
-                  openQuickPosPopup(side, p, 'bench');
-                }
-                showToast(`Tap an on-court ${side.toUpperCase()} player to sub #${p.number}`);
-              }
-              renderMatchBenches();
-            });
-            wrap.appendChild(chip);
+                performSub(side, activeStarterPair.starterId, activeStarterPair.subId);
+              });
+              item.appendChild(reBtn);
+            }
+
+            wrap.appendChild(item);
           });
         });
       }
@@ -6453,12 +6940,74 @@
         if (!subIn || idx === -1) return;
         const subOut = lineup[idx];
         const slotKey = SLOT_KEYS[idx];
+
+        const curSubs = side === 'home' ? ML.homeSubs : ML.awaySubs;
+        if (!opts.bypassLimit && curSubs >= 6) {
+          showToast(`FIVB limit: ${side.toUpperCase()} already used 6/6 subs this set`);
+          return;
+        }
+
+        const pairs = getSubPairs(side);
+        // 1. Sub who was already subbed IN & OUT cannot re-enter until next set
+        if (pairs.some(x => x.status === 'closed' && x.subId === subIn.id)) {
+          showToast(`FIVB rule: #${subIn.number} already subbed in & out this set`);
+          return;
+        }
+        // 2. Starter who already left & re-entered cannot be subbed out again this set
+        if (pairs.some(x => x.status === 'closed' && x.starterId === subOut.id)) {
+          showToast(`FIVB rule: #${subOut.number} already re-entered this set`);
+          return;
+        }
+        // 3. Subbed-out starter may ONLY re-enter for their exact paired substitute
+        const starterPair = pairs.find(x => x.status === 'active' && x.starterId === subIn.id);
+        if (starterPair && starterPair.subId !== subOut.id) {
+          showToast(`FIVB rule: #${subIn.number} can only re-enter for #${starterPair.subNum}`);
+          return;
+        }
+        // 4. On-court substitute may ONLY be replaced back by their exact paired starter
+        const courtSubPair = pairs.find(x => x.status === 'active' && x.subId === subOut.id);
+        if (courtSubPair && courtSubPair.starterId !== subIn.id) {
+          showToast(`FIVB rule: only #${courtSubPair.starterNum} can replace #${subOut.number}`);
+          return;
+        }
+
+        if (!opts.noHistory) pushMLHistory();
+        // If this back-row slot is currently replaced by a Libero, automatically swap the original player back first
+        const rotIdxNow = Math.max(0, ROTATION_SEQUENCE.indexOf(side === 'home' ? ML.homeRot : ML.awayRot));
+        const zoneNow = ((idx - rotIdxNow + 6) % 6) + 1;
+        const isBackNow = zoneNow === 1 || zoneNow === 5 || zoneNow === 6;
+        const isServingNow = side === ML.serving && zoneNow === 1;
+        const ovNow = ML.manualLibOverrides?.[side]?.[slotKey];
+        const slotIsLibbedNow = isBackNow && !isServingNow && (
+          ovNow === 'on' ? true : ovNow === 'off' ? false : (ML.libTargetSlots?.[side] || ['MB1', 'MB2']).includes(slotKey)
+        );
+        if (slotIsLibbedNow) {
+          if (!ML.manualLibOverrides) ML.manualLibOverrides = { home: {}, away: {} };
+          ML.manualLibOverrides[side][slotKey] = 'off';
+          if (ML.libServingReturn?.[side]) ML.libServingReturn[side][slotKey] = false;
+          addMLLog(`Auto Libero OUT for sub (${slotKey} → #${subOut.number})`, 'amber');
+        }
         lineup[idx] = subIn;
         ML.lastSubKey = `${side}_${slotKey}`;
         ML.lastSubOutKey = `${side}_${subOut.id}`;
         setTimeout(() => { ML.lastSubOutKey = null; }, 420);
         if (side === 'home') ML.homeSubs++; else ML.awaySubs++;
-        addMLLog(`Sub: #${subIn.number} in for #${subOut.number} (${slotKey})`, 'amber');
+
+        if (starterPair && starterPair.subId === subOut.id) {
+          starterPair.status = 'closed';
+          addMLLog(`Re-entry: #${subIn.number} back for #${subOut.number} (${slotKey})`, 'emerald');
+          showToast(`#${subIn.number} re-entered (#${subOut.number} locked until next set)`);
+        } else {
+          pairs.push({
+            starterId: subOut.id,
+            starterNum: subOut.number,
+            subId: subIn.id,
+            subNum: subIn.number,
+            slotKey,
+            status: 'active'
+          });
+          addMLLog(`Sub: #${subIn.number} in for #${subOut.number} (${slotKey})`, 'amber');
+        }
 
         // Record sub for automatic Double Substitution (S ↔ OP) detection
         ML.recentSubs.push({
@@ -6495,6 +7044,7 @@
 
         if (ML.quickPosTarget && ML.quickPosTarget.location === 'bench') closeQuickPosPopup();
         renderMatchCourt();
+        return true;
       }
 
       // --- SLIDING FAULTS BOARD (Individual vs Team Errors) ---
@@ -6949,6 +7499,12 @@
         else if (a > h) ML.setsAway++;
         addMLLog(`Set ${ML.setNum} ended (${h}-${a})`, 'amber');
         ML.setNum++;
+        if (ML.setNum >= 2 && ML.setNum <= 4 && ML.lastSetFirstServe) {
+          ML.firstServe = ML.lastSetFirstServe === 'home' ? 'away' : 'home';
+          ML.firstServeHint = 'Auto (FIVB alternate) · tap to override';
+        } else if (ML.setNum === 5) {
+          ML.firstServeHint = 'Set 5 coin toss';
+        }
         saveMatchRecord(true);
         ML.scoreHome = 0;
         ML.scoreAway = 0;
@@ -7207,7 +7763,8 @@
           { id: 'def_pipe', label: 'Def Pipe' },
           { id: 'oos_oh', label: 'OOS OH' },
           { id: 'oos_ohbr', label: 'OOS BR' },
-          { id: 'oos_op', label: 'OOS OP' }
+          { id: 'oos_op', label: 'OOS OP' },
+          { id: 'setter_first', label: 'Setter 1st' }
         ];
 
         // Pure position coordinates (normalized inside a single half-court: x=left->right, y=0 net -> 1 baseline)
@@ -7242,6 +7799,11 @@
               } else {
                 base.y = z === 6 ? 0.84 : 0.66;
               }
+            } else if (phaseId === 'setter_first') {
+              if (slot === 'S') { base.y = 0.70; }
+              else if (slot === 'OP') { base.x = 0.68; base.y = 0.26; }
+              else if (slot === 'MB1' || slot === 'MB2') { base.x = 0.50; base.y = (z >= 2 && z <= 4) ? 0.22 : 0.76; }
+              else { base.y = (z >= 2 && z <= 4) ? 0.32 : 0.58; }
             } else if (phaseId === 'oos_oh' || phaseId === 'oos_ohbr' || phaseId === 'oos_op') {
               if (phaseId === 'oos_oh') {
                 if (slot === 'OH1' || slot === 'OH2') { if (z >= 2 && z <= 4) { base.x = 0.12; base.y = 0.16; } }
