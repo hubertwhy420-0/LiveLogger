@@ -4320,6 +4320,7 @@
         libTargetSlots: { home: ['MB1', 'MB2'], away: ['MB1', 'MB2'] },
         libServingReturn: { home: {}, away: {} }, // remembers whether a player was libbed before serving
         manualLibOverrides: { home: {}, away: {} }, // { [slotKey]: 'on' | 'off' }
+        manualLibPlayerId: { home: {}, away: {} }, // { [slotKey]: liberoId }
         // Current court phases
         homePhase: 'neutral_def',
         awayPhase: 'reception',
@@ -4387,6 +4388,7 @@
           libTargetSlots: ML.libTargetSlots,
           libServingReturn: ML.libServingReturn,
           manualLibOverrides: ML.manualLibOverrides,
+          manualLibPlayerId: ML.manualLibPlayerId,
           homePhase: ML.homePhase, awayPhase: ML.awayPhase,
           stats: ML.stats, log: ML.log, hitLog: ML.hitLog, serveLog: ML.serveLog,
           lastSetSystem: ML.lastSetSystem, lastAttackType: ML.lastAttackType
@@ -4909,6 +4911,7 @@
           ML.subPairs = { home: [], away: [] };
           ML.libServingReturn = { home: {}, away: {} };
           ML.manualLibOverrides = { home: {}, away: {} };
+          ML.manualLibPlayerId = { home: {}, away: {} };
           if (!ML.libTargetSlots) ML.libTargetSlots = { home: ['MB1', 'MB2'], away: ['MB1', 'MB2'] };
           ML.recentSubs = [];
           ML.doubleSubActive = { home: false, away: false };
@@ -4992,14 +4995,15 @@
             : (wasLibbedBeforeServe !== undefined ? wasLibbedBeforeServe : defaultTarget)
           );
           if (shouldReplaceWithLib) {
+            const explicitLibId = ML.manualLibPlayerId?.[side]?.[slotKey];
             if (side === 'home') {
-              const targetLibId = ML.liberoMode === 'auto'
+              const targetLibId = explicitLibId || (ML.liberoMode === 'auto'
                 ? (ML.homePhase === 'reception' ? (ML.lib1Id || ML.lib2Id) : (ML.lib2Id || ML.lib1Id))
-                : ML.activeLibId;
+                : ML.activeLibId);
               const libObj = ML.homeAll.find(x => x.id === targetLibId);
               if (libObj) { displayPlayer = libObj; isLiberoOn = true; }
             } else {
-              const awayLib = ML.awayAll.find(x => x.pos === 'L');
+              const awayLib = (explicitLibId && ML.awayAll.find(x => x.id === explicitLibId)) || ML.awayAll.find(x => x.pos === 'L');
               if (awayLib) { displayPlayer = awayLib; isLiberoOn = true; }
             }
           }
@@ -6372,6 +6376,24 @@
                   renderMatchCourt();
                 }
               });
+              // Double-click a Libero on court -> instantly swap back the original subbed player (free, not counted as a sub)
+              g.addEventListener('dblclick', (e) => {
+                const cur = g._cp;
+                if (!cur) return;
+                if (cur.isLiberoOn || (cur.player.pos === 'L' && cur.basePlayer && cur.basePlayer.id !== cur.player.id)) {
+                  e.stopPropagation();
+                  e.preventDefault();
+                  pushMLHistory();
+                  if (!ML.manualLibOverrides) ML.manualLibOverrides = { home: {}, away: {} };
+                  ML.manualLibOverrides[cur.side][cur.slotKey] = 'off';
+                  if (ML.manualLibPlayerId?.[cur.side]) delete ML.manualLibPlayerId[cur.side][cur.slotKey];
+                  if (ML.libServingReturn?.[cur.side]) ML.libServingReturn[cur.side][cur.slotKey] = false;
+                  addMLLog(`Libero OUT: #${cur.player.number} → #${cur.basePlayer.number} (${cur.slotKey})`, 'amber');
+                  showToast(`#${cur.basePlayer.number} restored (${cur.slotKey})`);
+                  closeQuickPosPopup();
+                  renderMatchCourt();
+                }
+              });
 
               // Allow dropping bench players straight onto an on-court token!
               g.addEventListener('dragover', (e) => e.preventDefault());
@@ -6769,6 +6791,7 @@
             libBtn.addEventListener('click', () => {
               pushMLHistory();
               ML.manualLibOverrides[side][slotKey] = isCurrentlyLib ? 'off' : 'on';
+              if (isCurrentlyLib && ML.manualLibPlayerId?.[side]) delete ML.manualLibPlayerId[side][slotKey];
               if (ML.libServingReturn?.[side]) {
                 ML.libServingReturn[side][slotKey] = !isCurrentlyLib;
               }
@@ -6940,6 +6963,31 @@
         if (!subIn || idx === -1) return;
         const subOut = lineup[idx];
         const slotKey = SLOT_KEYS[idx];
+
+        // Liberos are NEVER limited or counted as substitutions (manual or automatic)
+        const isLibSubIn = subIn.pos === 'L' || (side === 'home' && (subIn.id === ML.lib1Id || subIn.id === ML.lib2Id));
+        if (isLibSubIn) {
+          const rotIdxL = Math.max(0, ROTATION_SEQUENCE.indexOf(side === 'home' ? ML.homeRot : ML.awayRot));
+          const zoneL = ((idx - rotIdxL + 6) % 6) + 1;
+          const isBackL = zoneL === 1 || zoneL === 5 || zoneL === 6;
+          const isServingL = side === ML.serving && zoneL === 1;
+          if (!isBackL || isServingL) {
+            showToast('FIVB rule: Libero can only replace a non-serving back-row player');
+            return false;
+          }
+          if (!opts.noHistory) pushMLHistory();
+          if (!ML.manualLibOverrides) ML.manualLibOverrides = { home: {}, away: {} };
+          if (!ML.manualLibPlayerId) ML.manualLibPlayerId = { home: {}, away: {} };
+          if (!ML.libServingReturn) ML.libServingReturn = { home: {}, away: {} };
+          ML.manualLibOverrides[side][slotKey] = 'on';
+          ML.manualLibPlayerId[side][slotKey] = subIn.id;
+          ML.libServingReturn[side][slotKey] = true;
+          addMLLog(`Libero IN: #${subIn.number} for #${subOut.number} (${slotKey})`, 'amber');
+          showToast(`Libero #${subIn.number} in for #${subOut.number}`);
+          if (ML.quickPosTarget && ML.quickPosTarget.location === 'bench') closeQuickPosPopup();
+          renderMatchCourt();
+          return true;
+        }
 
         const curSubs = side === 'home' ? ML.homeSubs : ML.awaySubs;
         if (!opts.bypassLimit && curSubs >= 6) {
@@ -8011,16 +8059,36 @@
           });
         }
 
+        function isMbLiberoSwapped(side, slot) {
+          if (slot !== 'MB1' && slot !== 'MB2') return false;
+          const rotId = (side === 'home' ? mb.homeRot : mb.awayRot) || 'S1';
+          const stId = (side === 'home' ? mb.homeState : mb.awayState) || 'neutral_def';
+          const ovKey = `${side}_${rotId}_${stId}_${slot}`;
+          if (mb.libOverrides && Object.prototype.hasOwnProperty.call(mb.libOverrides, ovKey)) {
+            return !!mb.libOverrides[ovKey];
+          }
+          const zMap = ROTATION_ZONES[rotId] || {};
+          let zone = null;
+          for (let z = 1; z <= 6; z++) {
+            if (zMap[z] === slot) { zone = z; break; }
+          }
+          return zone === 1 || zone === 5 || zone === 6;
+        }
+
         function renderTokens() {
           const svg = document.getElementById('matchboardSvg');
           const layer = document.getElementById('mbTokensLayer');
           if (!svg || !layer) return;
 
           ['home', 'away'].forEach(side => {
-            const fill = side === 'home' ? '#0284c7' : '#e11d48';
+            const baseFill = side === 'home' ? '#0284c7' : '#e11d48';
             MB_SLOTS.forEach(slot => {
               const key = `${side}_${slot}`;
               const pos = mb.tokens[side][slot] || { x: 240, y: side === 'home' ? 600 : 260 };
+              const isLib = isMbLiberoSwapped(side, slot);
+              const fill = isLib ? '#d97706' : baseFill;
+              const stroke = isLib ? '#fde68a' : '#ffffff';
+              const label = isLib ? 'L' : slot;
               let g = layer.querySelector(`[data-mb-key="${key}"]`);
               if (!g) {
                 g = el('g', {
@@ -8028,14 +8096,27 @@
                   class: 'mb-token',
                   style: `transform: translate(${pos.x}px, ${pos.y}px); transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1); will-change: transform;`
                 });
-                g.appendChild(el('circle', { cx: 0, cy: 0, r: 22, fill, stroke: '#ffffff', 'stroke-width': 2.5 }));
+                g.appendChild(el('circle', { class: 'mb-tok-circle', cx: 0, cy: 0, r: 22, fill, stroke, 'stroke-width': 2.5 }));
                 const txt = el('text', {
+                  class: 'mb-tok-txt',
                   x: 0, y: 0.5, 'text-anchor': 'middle', 'dominant-baseline': 'central',
-                  fill: '#ffffff', 'font-size': slot.length >= 3 ? 12 : 14, 'font-weight': '800',
+                  fill: '#ffffff', 'font-size': label.length >= 3 ? 12 : 14, 'font-weight': '800',
                   style: 'pointer-events: none; user-select: none;'
                 });
-                txt.textContent = slot;
+                txt.textContent = label;
                 g.appendChild(txt);
+                if (slot === 'MB1' || slot === 'MB2') {
+                  g.addEventListener('dblclick', (e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    if (!mb.libOverrides) mb.libOverrides = {};
+                    const rotId = (side === 'home' ? mb.homeRot : mb.awayRot) || 'S1';
+                    const stId = (side === 'home' ? mb.homeState : mb.awayState) || 'neutral_def';
+                    const ovKey = `${side}_${rotId}_${stId}_${slot}`;
+                    mb.libOverrides[ovKey] = !isMbLiberoSwapped(side, slot);
+                    renderTokens();
+                  });
+                }
 
                 let dragging = false;
                 let dragged = false;
@@ -8073,6 +8154,10 @@
                 g.addEventListener('pointercancel', endDrag);
                 layer.appendChild(g);
               }
+              const cEl = g.querySelector('.mb-tok-circle');
+              const tEl = g.querySelector('.mb-tok-txt');
+              if (cEl) { cEl.setAttribute('fill', fill); cEl.setAttribute('stroke', stroke); }
+              if (tEl) { tEl.textContent = label; tEl.setAttribute('font-size', label.length >= 3 ? '12' : '14'); }
               g.style.cursor = mb.tool === 'move' ? 'grab' : 'default';
               g.style.transform = `translate(${pos.x}px, ${pos.y}px)`;
             });
