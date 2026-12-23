@@ -302,9 +302,60 @@
       transform-origin: center;
     }
     .bench-chip {
+      flex: 0 0 auto;
+      width: clamp(40px, 4.4vw, 48px);
+      height: clamp(40px, 4.4vw, 48px);
+      min-width: clamp(40px, 4.4vw, 48px);
+      min-height: clamp(40px, 4.4vw, 48px);
+      aspect-ratio: 1 / 1;
+      box-sizing: border-box;
       cursor: grab;
       user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y;
       transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease, border-color 180ms ease, opacity 180ms ease;
+    }
+    .setup-bubble {
+      flex: 0 0 auto;
+      width: clamp(44px, 5vw, 52px);
+      height: clamp(44px, 5vw, 52px);
+      min-width: clamp(44px, 5vw, 52px);
+      min-height: clamp(44px, 5vw, 52px);
+      aspect-ratio: 1 / 1;
+      box-sizing: border-box;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, opacity 180ms ease;
+    }
+    .setup-bubble:hover { transform: scale(1.06); }
+    .setup-bubble.is-selected {
+      transform: scale(1.1);
+      box-shadow: 0 0 0 3px #facc15, 0 6px 16px rgba(250, 204, 21, 0.35);
+    }
+    .ps-drop-box {
+      transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+    }
+    .ps-drop-box.is-drop-hover {
+      background-color: rgba(56, 189, 248, 0.22) !important;
+      border-color: #38bdf8 !important;
+      transform: scale(1.03);
+    }
+    #psDragGhost {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.12);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55), 0 0 0 3px rgba(56, 189, 248, 0.75);
+    }
+    @media (max-width: 900px) {
+      .bench-chip {
+        width: 40px;
+        height: 40px;
+        min-width: 40px;
+        min-height: 40px;
+      }
     }
     .bench-chip:hover { transform: scale(1.08); }
     .bench-chip:active { cursor: grabbing; transform: scale(0.95); }
@@ -746,7 +797,7 @@
             </button>
             <div>
               <h2 id="rosterEditTitle" class="text-base font-bold text-slate-900">Main Roster</h2>
-              <p id="rosterEditCount" class="text-[11px] text-slate-500 font-medium">14 players</p>
+              <p class="text-[11px] text-slate-500 font-medium"><span id="rosterEditCount">14 players</span> · <span class="text-sky-400/90">Multi-select positions (first = default)</span></p>
             </div>
           </div>
           <div class="flex items-center gap-2">
@@ -854,9 +905,9 @@
               <div class="flex flex-col gap-1.5 pt-1.5 border-t border-slate-800 min-h-0 flex-1">
                 <div class="flex items-center justify-between">
                   <span class="text-[9px] font-extrabold uppercase tracking-wider text-sky-400">Subs</span>
-                  <span id="mlHomeSubCount" class="text-[9px] font-bold text-slate-400">0/6</span>
+                  <span id="mlHomeDoubleSubPill" class="hidden px-1 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[8px] font-extrabold leading-none">2×SUB</span><span id="mlHomeSubCount" class="text-[9px] font-bold text-slate-400">0/6</span>
                 </div>
-                <div id="mlHomeBench" class="flex flex-col items-center gap-1.5 overflow-y-auto max-h-[calc(100vh-390px)] py-0.5 no-scrollbar"></div>
+                <div id="mlHomeBench" class="flex flex-col items-center gap-1.5 overflow-y-auto flex-1 min-h-[120px] max-h-[calc(100dvh-310px)] py-1 px-0.5 no-scrollbar" style="-webkit-overflow-scrolling: touch;"></div>
               </div>
             </div>
             <div id="mlLiberoModeBox" class="pt-1.5 border-t border-slate-800 flex flex-col gap-1">
@@ -892,6 +943,7 @@
                 <svg id="matchCourtSvg" viewBox="0 0 480 860" class="w-auto h-full max-w-full max-h-[calc(100vh-208px)] rounded-xl select-none touch-none shadow-inner"></svg>
                 <!-- Floating contextual decision popover (IN / OUT / Touchout / Block / Deflect) -->
                 <div id="mlContextPopup" class="hidden anim-pop absolute left-1/2 top-3 -translate-x-1/2 z-20 bg-[#0b1120]/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl px-3 py-2 flex items-center gap-2"></div>
+                <div id="mlQuickPosPopup" class="hidden anim-pop absolute left-1/2 top-3 -translate-x-1/2 z-30 bg-[#0b1120]/95 backdrop-blur-md border border-sky-400/50 rounded-2xl shadow-2xl px-3.5 py-2.5 flex flex-col gap-2 min-w-[230px] max-w-[92%]"></div>
               </div>
             </div>
 
@@ -942,9 +994,9 @@
             <div class="flex flex-col gap-1.5 pt-1.5 border-t border-slate-800 min-h-0 flex-1">
               <div class="flex items-center justify-between">
                 <span class="text-[9px] font-extrabold uppercase tracking-wider text-rose-400">Subs</span>
-                <span id="mlAwaySubCount" class="text-[9px] font-bold text-slate-400">0/6</span>
+                <span id="mlAwayDoubleSubPill" class="hidden px-1 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[8px] font-extrabold leading-none">2×SUB</span><span id="mlAwaySubCount" class="text-[9px] font-bold text-slate-400">0/6</span>
               </div>
-              <div id="mlAwayBench" class="flex flex-col items-center gap-1.5 overflow-y-auto max-h-[calc(100vh-340px)] py-0.5 no-scrollbar"></div>
+              <div id="mlAwayBench" class="flex flex-col items-center gap-1.5 overflow-y-auto flex-1 min-h-[120px] max-h-[calc(100dvh-270px)] py-1 px-0.5 no-scrollbar" style="-webkit-overflow-scrolling: touch;"></div>
             </div>
           </div>
         </div>
@@ -1104,10 +1156,29 @@
           </div>
         </div>
 
-        <!-- Home Starting 6 (Z1-Z6) -->
-        <div class="bg-slate-50 border border-slate-800 rounded-xl p-3 flex flex-col gap-2">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Home First 6 (Z1–Z6)</span>
-          <div id="psLineupGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        <!-- Home Starting 6 Court Drag & Drop -->
+        <div class="bg-slate-50 border border-slate-800 rounded-xl p-3 flex flex-col gap-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Home First 6 (Drag or Tap to Place)</span>
+            <span class="text-[10px] text-slate-400 font-medium">Tap a player to change position</span>
+          </div>
+          <!-- Half-Court 6-Zone Grid (Net on top) -->
+          <div class="rounded-xl border border-sky-500/35 bg-slate-900/90 overflow-hidden shadow-inner">
+            <div class="h-1.5 w-full bg-gradient-to-r from-sky-500/40 via-white/90 to-sky-500/40"></div>
+            <div class="text-[9px] font-extrabold uppercase tracking-[0.2em] text-center text-sky-300/80 py-0.5 bg-slate-950/60 border-b border-slate-800/80">NET</div>
+            <div id="psLineupGrid" class="grid grid-cols-3 gap-2 p-2.5"></div>
+          </div>
+          <!-- Inline Position Editor for selected player in Set Setup -->
+          <div id="psPosEditBar" class="hidden flex-wrap items-center justify-between gap-2 bg-slate-900 border border-sky-400/40 rounded-xl px-3 py-2">
+            <span id="psPosEditLabel" class="text-xs font-bold text-white">#0</span>
+            <div id="psPosEditPills" class="flex items-center gap-1 flex-wrap"></div>
+            <button type="button" id="psPosEditClose" class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold">Done</button>
+          </div>
+          <!-- Bottom Player Bubbles Tray (All roster players) -->
+          <div class="flex flex-col gap-1.5 pt-1 border-t border-slate-800/80">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Roster Players</span>
+            <div id="psPlayerTray" class="flex flex-wrap items-center justify-center gap-2 py-1.5 px-1 min-h-[58px] bg-slate-900/60 border border-dashed border-slate-700 rounded-xl"></div>
+          </div>
         </div>
       </div>
       <div class="px-5 py-3 border-t border-slate-800 flex justify-end">
@@ -1263,6 +1334,58 @@
       const STORAGE_KEY = 'volleypulse_state_v1';
 
       const POSITIONS = ['S', 'OH', 'OP', 'MB', 'L', 'SS'];
+
+      function getPlayerPositions(p) {
+        if (!p) return ['OH'];
+        const list = Array.isArray(p.positions)
+          ? p.positions.filter(x => POSITIONS.includes(x))
+          : [];
+        const unique = [...new Set(list)];
+        if (p.pos && POSITIONS.includes(p.pos)) {
+          const rest = unique.filter(x => x !== p.pos);
+          p.positions = [p.pos, ...rest];
+        } else if (unique.length > 0) {
+          p.pos = unique[0];
+          p.positions = unique;
+        } else {
+          p.pos = 'OH';
+          p.positions = ['OH'];
+        }
+        return p.positions;
+      }
+
+      function togglePlayerPosition(p, pos) {
+        if (!p || !POSITIONS.includes(pos)) return;
+        const arr = [...getPlayerPositions(p)];
+        const idx = arr.indexOf(pos);
+        if (idx >= 0) {
+          if (arr.length <= 1) return; // keep at least one position
+          arr.splice(idx, 1);
+          p.positions = arr;
+          p.pos = arr[0]; // first remaining becomes default
+        } else {
+          arr.push(pos);
+          p.positions = arr;
+          p.pos = arr[0]; // first selected stays default
+        }
+      }
+
+      function setPlayerPrimaryPosition(p, pos) {
+        if (!p || !POSITIONS.includes(pos)) return;
+        const arr = getPlayerPositions(p).filter(x => x !== pos);
+        p.positions = [pos, ...arr];
+        p.pos = pos;
+      }
+
+      function playerHasRole(p, role) {
+        if (!p || !role) return false;
+        return p.pos === role || getPlayerPositions(p).includes(role);
+      }
+
+      function formatPlayerPosTooltip(p) {
+        const arr = getPlayerPositions(p);
+        return arr.length > 1 ? `${arr[0]} (default) · ${arr.slice(1).join(', ')}` : arr[0];
+      }
 
       const POS_COLORS = {
         S:  { fill: '#4f46e5', stroke: '#c7d2fe', badge: 'bg-indigo-600' },
@@ -2926,19 +3049,32 @@
             renderLive();
           });
 
-          // Custom UI Position Pill Selector (no native <select>!)
+          // Custom UI Multi-Position Pill Selector (first selected = default!)
+          const posArr = getPlayerPositions(p);
           const posGroup = document.createElement('div');
-          posGroup.className = 'flex items-center bg-slate-100 rounded-lg p-0.5 gap-0.5 shrink-0';
+          posGroup.className = 'flex items-center bg-slate-100 rounded-lg p-0.5 gap-0.5 shrink-0 flex-wrap';
           POSITIONS.forEach(pos => {
             const pb = document.createElement('button');
             pb.type = 'button';
-            const sel = p.pos === pos;
-            pb.textContent = pos;
-            pb.className = `px-1.5 py-1 rounded-md text-[10px] font-bold transition ${
-              sel ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+            const isDefault = posArr[0] === pos;
+            const isSecondary = !isDefault && posArr.includes(pos);
+            pb.title = isDefault
+              ? `${pos} (Default — tap to remove)`
+              : isSecondary
+                ? `${pos} (Secondary — tap to remove)`
+                : `Add ${pos}`;
+            pb.innerHTML = isDefault
+              ? `<span>${pos}</span><span class="ml-0.5 text-[8px] text-amber-200 leading-none">★</span>`
+              : pos;
+            pb.className = `px-1.5 py-1 rounded-md text-[10px] font-bold transition flex items-center ${
+              isDefault
+                ? 'bg-sky-500 text-white shadow-sm ring-1 ring-sky-300/70'
+                : isSecondary
+                  ? 'bg-indigo-500/35 text-indigo-100 border border-indigo-400/50'
+                  : 'text-slate-400 hover:text-white border border-transparent'
             }`;
             pb.addEventListener('click', () => {
-              p.pos = pos;
+              togglePlayerPosition(p, pos);
               if (isActive) state.roster = mapListToCourtRoster(r.list);
               savePersistent();
               renderRosterEditPage();
@@ -3818,7 +3954,7 @@
           srvOrigins: { Left: 0, Mid: 0, Right: 0 },
           srvSq: {},
           recTot: 0, recPos: 0, recEq: 0, recNeg: 0, recStar: 0,
-          blkPts: 0, teamErr: 0,
+          blkPts: 0, digTot: 0, digPos: 0, digEq: 0, digNeg: 0, teamErr: 0,
           setSetter: 0, setOOS: 0
         };
       }
@@ -3833,7 +3969,7 @@
           srvOrigins: { Left: 0, Mid: 0, Right: 0 },
           srvSq: {},
           recTot: 0, recPos: 0, recEq: 0, recNeg: 0, recStar: 0,
-          blkPts: 0, setSetter: 0, setOOS: 0
+          blkPts: 0, digTot: 0, digPos: 0, digEq: 0, digNeg: 0, setSetter: 0, setOOS: 0
         };
       }
 
@@ -3885,7 +4021,12 @@
         serverX: 0.80,
         ballTrail: [],
         blockTouched: null,
+        pendingAttack: null, // { attSide, attPl, sq, defSide, isDump }
+        lastDig: null, // { side, playerId, graded }
         lastSubKey: null,
+        recentSubs: [],
+        doubleSubActive: { home: false, away: false },
+        quickPosTarget: null,
         faultMode: null, // fault string when picking offending player
         stats: {
           home: { team: makeEmptyTeamStats(), indv: {} },
@@ -4053,30 +4194,225 @@
             });
           });
 
-          // First 6 lineup slots (Z1..Z6)
+          // Home First 6 Court Drag & Drop (3x2 grid: Z4 Z3 Z2 / Z5 Z6 Z1)
           const lg = document.getElementById('psLineupGrid');
+          const tray = document.getElementById('psPlayerTray');
+          const posBar = document.getElementById('psPosEditBar');
+          const posLabel = document.getElementById('psPosEditLabel');
+          const posPills = document.getElementById('psPosEditPills');
+          const posClose = document.getElementById('psPosEditClose');
           lg.innerHTML = '';
+          tray.innerHTML = '';
+
           const nonLibs = ML.homeAll.filter(p => p.id !== ML.lib1Id && p.id !== ML.lib2Id);
           for (let z = 0; z < 6; z++) {
-            const cur = ML.homeLineup[z] || nonLibs[z] || ML.homeAll[z];
-            ML.homeLineup[z] = cur;
-            const slot = document.createElement('div');
-            slot.className = 'bg-slate-900 border border-slate-700 rounded-lg p-2 flex flex-col gap-1';
-            slot.innerHTML = `<span class="text-[10px] font-bold text-slate-400">${SLOT_KEYS[z]} · Z${z + 1}</span>`;
-            const cycleBtn = document.createElement('button');
-            cycleBtn.type = 'button';
-            cycleBtn.className = 'text-left text-xs font-bold text-white bg-slate-800 hover:bg-slate-700 rounded px-2 py-1 transition flex items-center justify-between';
-            cycleBtn.innerHTML = `<span>#${cur.number} ${cur.pos}</span><span class="text-[10px] text-slate-400 truncate max-w-[60px]">${cur.name}</span>`;
-            cycleBtn.addEventListener('click', () => {
-              const pool = nonLibs.length >= 6 ? nonLibs : ML.homeAll;
-              const curIdx = pool.findIndex(x => x.id === cur.id);
-              const next = pool[(curIdx + 1) % pool.length];
-              ML.homeLineup[z] = next;
-              renderPS(); renderMatchCourt();
-            });
-            slot.appendChild(cycleBtn);
-            lg.appendChild(slot);
+            if (!ML.homeLineup[z]) {
+              ML.homeLineup[z] = nonLibs[z] || ML.homeAll[z];
+            }
           }
+
+          if (!window._psState) {
+            window._psState = { selectedTrayId: null, editPlayerId: null };
+          }
+          const psState = window._psState;
+
+          const assignToSlot = (targetSlotIdx, playerId) => {
+            const player = ML.homeAll.find(x => x.id === playerId);
+            if (!player) return;
+            const existingIdx = ML.homeLineup.findIndex(x => x && x.id === playerId);
+            if (existingIdx === targetSlotIdx) return;
+            const displaced = ML.homeLineup[targetSlotIdx];
+            ML.homeLineup[targetSlotIdx] = player;
+            if (existingIdx !== -1 && displaced) {
+              ML.homeLineup[existingIdx] = displaced;
+            }
+            psState.selectedTrayId = null;
+            renderPS();
+            renderMatchCourt();
+          };
+
+          const renderPosEditBar = () => {
+            const target = ML.homeAll.find(x => x.id === psState.editPlayerId);
+            if (!target) {
+              posBar.classList.add('hidden');
+              posBar.classList.remove('flex');
+              return;
+            }
+            posBar.classList.remove('hidden');
+            posBar.classList.add('flex');
+            const arr = getPlayerPositions(target);
+            posLabel.textContent = `#${target.number} ${target.name || ''} (${arr[0]})`;
+            posPills.innerHTML = '';
+            POSITIONS.forEach(pos => {
+              const b = document.createElement('button');
+              b.type = 'button';
+              const isDef = arr[0] === pos;
+              const isSec = !isDef && arr.includes(pos);
+              b.textContent = isDef ? `${pos} ★` : pos;
+              b.className = `px-2 py-1 rounded-md text-[11px] font-bold transition ${
+                isDef
+                  ? 'bg-sky-500 text-white shadow-sm'
+                  : isSec
+                    ? 'bg-indigo-500/35 text-indigo-100 border border-indigo-400/50'
+                    : 'bg-slate-800 text-slate-400 hover:text-white border border-slate-700'
+              }`;
+              b.addEventListener('click', () => {
+                setPlayerPrimaryPosition(target, pos);
+                // Keep synced in roster state if matching
+                const activeR = state.savedRosters[ML.homeRosterId];
+                if (activeR && Array.isArray(activeR.list)) {
+                  const orig = activeR.list.find(x => x.id === target.id);
+                  if (orig) setPlayerPrimaryPosition(orig, pos);
+                  savePersistent();
+                }
+                renderPS();
+                renderMatchCourt();
+              });
+              posPills.appendChild(b);
+            });
+          };
+          if (posClose) {
+            posClose.onclick = () => { psState.editPlayerId = null; renderPosEditBar(); };
+          }
+
+          // Pointer drag helper for smooth iPad touch + desktop drag & drop
+          const startBubbleDrag = (e, player, sourceSlotIdx, bubbleEl) => {
+            if (e.button && e.button !== 0) return;
+            const startX = e.clientX;
+            const startY = e.clientY;
+            let moved = false;
+            let ghost = null;
+            let hoveredBox = null;
+
+            const onMove = (ev) => {
+              const dx = ev.clientX - startX;
+              const dy = ev.clientY - startY;
+              if (!moved && Math.hypot(dx, dy) > 8) {
+                moved = true;
+                ghost = bubbleEl.cloneNode(true);
+                ghost.id = 'psDragGhost';
+                ghost.style.width = `${bubbleEl.offsetWidth}px`;
+                ghost.style.height = `${bubbleEl.offsetHeight}px`;
+                document.body.appendChild(ghost);
+                bubbleEl.style.opacity = '0.4';
+              }
+              if (moved && ghost) {
+                ghost.style.left = `${ev.clientX}px`;
+                ghost.style.top = `${ev.clientY}px`;
+                const el = document.elementFromPoint(ev.clientX, ev.clientY);
+                const box = el ? el.closest('.ps-drop-box') : null;
+                if (hoveredBox && hoveredBox !== box) hoveredBox.classList.remove('is-drop-hover');
+                if (box) box.classList.add('is-drop-hover');
+                hoveredBox = box;
+              }
+            };
+
+            const onUp = (ev) => {
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', onUp);
+              window.removeEventListener('pointercancel', onUp);
+              bubbleEl.style.opacity = '';
+              if (hoveredBox) hoveredBox.classList.remove('is-drop-hover');
+              if (ghost) ghost.remove();
+
+              if (moved) {
+                const el = document.elementFromPoint(ev.clientX, ev.clientY);
+                const box = el ? el.closest('.ps-drop-box') : null;
+                if (box) {
+                  const targetSlotIdx = Number(box.dataset.slotIdx);
+                  if (!Number.isNaN(targetSlotIdx)) {
+                    assignToSlot(targetSlotIdx, player.id);
+                  }
+                }
+              } else {
+                // Tap behavior (no drag)
+                if (sourceSlotIdx !== null) {
+                  if (psState.selectedTrayId && psState.selectedTrayId !== player.id) {
+                    assignToSlot(sourceSlotIdx, psState.selectedTrayId);
+                  } else {
+                    psState.editPlayerId = psState.editPlayerId === player.id ? null : player.id;
+                    renderPosEditBar();
+                  }
+                } else {
+                  if (psState.selectedTrayId === player.id) {
+                    psState.selectedTrayId = null;
+                    psState.editPlayerId = player.id;
+                  } else {
+                    psState.selectedTrayId = player.id;
+                    psState.editPlayerId = player.id;
+                  }
+                  renderPS();
+                }
+              }
+            };
+
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointercancel', onUp);
+          };
+
+          // Court visual order: Front row (Z4, Z3, Z2), Back row (Z5, Z6, Z1)
+          // For S1, SLOT_KEYS index = zone - 1 (Z1=0/S, Z2=1/OH1, Z3=2/MB2, Z4=3/OP, Z5=4/OH2, Z6=5/MB1)
+          const courtOrder = [3, 2, 1, 4, 5, 0];
+          courtOrder.forEach(slotIdx => {
+            const cur = ML.homeLineup[slotIdx] || nonLibs[slotIdx] || ML.homeAll[slotIdx];
+            const isLib = cur && (cur.id === ML.lib1Id || cur.id === ML.lib2Id || cur.pos === 'L');
+            const zoneNum = slotIdx + 1;
+            const box = document.createElement('div');
+            box.dataset.slotIdx = String(slotIdx);
+            box.className = 'ps-drop-box rounded-xl border-2 border-dashed border-slate-700 bg-slate-800/70 p-2 flex flex-col items-center justify-center gap-1 min-h-[96px] cursor-pointer';
+            box.innerHTML = `<div class="w-full flex items-center justify-between text-[9px] font-extrabold leading-none">
+              <span class="text-sky-400">${SLOT_KEYS[slotIdx]}</span>
+              <span class="text-slate-400">Z${zoneNum}</span>
+            </div>`;
+            box.addEventListener('click', (e) => {
+              if (e.target.closest('.setup-bubble')) return;
+              if (psState.selectedTrayId) assignToSlot(slotIdx, psState.selectedTrayId);
+            });
+
+            if (cur) {
+              const bubble = document.createElement('div');
+              bubble.className = `setup-bubble rounded-full border-2 flex flex-col items-center justify-center leading-none shadow-md ${
+                isLib ? 'bg-amber-600 border-amber-300 text-white' : 'bg-sky-600 border-sky-300 text-white'
+              } ${psState.editPlayerId === cur.id ? 'is-selected' : ''}`;
+              bubble.innerHTML = `<span class="text-sm font-extrabold">#${cur.number}</span><span class="text-[9px] font-bold opacity-90">${cur.pos}</span>`;
+              bubble.addEventListener('pointerdown', (e) => startBubbleDrag(e, cur, slotIdx, bubble));
+              box.appendChild(bubble);
+
+              const nm = document.createElement('span');
+              nm.className = 'text-[9px] font-semibold text-slate-300 truncate max-w-full';
+              nm.textContent = cur.name || '';
+              box.appendChild(nm);
+            }
+            lg.appendChild(box);
+          });
+
+          // Bottom tray with ALL roster players as crisp circular bubbles
+          const assignedIds = new Set(ML.homeLineup.filter(Boolean).map(x => x.id));
+          ML.homeAll.forEach(player => {
+            const isAssigned = assignedIds.has(player.id);
+            const isLib = player.id === ML.lib1Id || player.id === ML.lib2Id || player.pos === 'L';
+            const isSel = psState.selectedTrayId === player.id;
+            const posTooltip = formatPlayerPosTooltip(player);
+            const wrap = document.createElement('div');
+            wrap.className = 'flex flex-col items-center gap-0.5 shrink-0';
+            const bubble = document.createElement('div');
+            bubble.title = `#${player.number} ${posTooltip} ${player.name || ''}`;
+            bubble.className = `setup-bubble rounded-full border-2 flex flex-col items-center justify-center leading-none shadow-sm ${
+              isLib
+                ? 'bg-amber-600/90 border-amber-300 text-white'
+                : 'bg-sky-600/90 border-sky-300 text-white'
+            } ${isAssigned ? 'opacity-45 ring-1 ring-emerald-400/50' : ''} ${isSel ? 'is-selected opacity-100' : ''}`;
+            bubble.innerHTML = `<span class="text-xs font-extrabold">#${player.number}</span><span class="text-[8px] font-bold opacity-90">${player.pos}</span>`;
+            bubble.addEventListener('pointerdown', (e) => startBubbleDrag(e, player, null, bubble));
+            const lbl = document.createElement('span');
+            lbl.className = 'text-[8px] font-semibold text-slate-400 max-w-[52px] truncate';
+            lbl.textContent = isAssigned ? 'ON' : (player.name || `#${player.number}`);
+            wrap.append(bubble, lbl);
+            tray.appendChild(wrap);
+          });
+
+          renderPosEditBar();
         };
 
         const syncPreviewCourt = () => {
@@ -4098,6 +4434,9 @@
           ML.serving = ML.firstServe;
           ML.homeRot = 'S1'; ML.awayRot = 'S1';
           ML.homeSubs = 0; ML.awaySubs = 0;
+          ML.recentSubs = [];
+          ML.doubleSubActive = { home: false, away: false };
+          ML.quickPosTarget = null;
           ML.disabledBlockers = { home: new Set(), away: new Set() };
           startNextRally();
           document.getElementById('preSetModal').classList.add('hidden');
@@ -4202,6 +4541,9 @@
       }
 
       function startNextRally() {
+        closeQuickPosPopup();
+        ML.pendingAttack = null;
+        ML.lastDig = null;
         ML.rallyStep = 'serve';
         ML.touchCount = 0;
         ML.activeSide = ML.serving;
@@ -4227,6 +4569,16 @@
 
       function awardMatchPoint(winner, reason) {
         pushMLHistory();
+        // Grade ungraded dig as -ve when the digging side loses the point / touch out
+        if (ML.lastDig && !ML.lastDig.graded && winner !== ML.lastDig.side) {
+          const ds = ML.lastDig.side;
+          ML.stats[ds].team.digNeg = (ML.stats[ds].team.digNeg || 0) + 1;
+          if (ML.lastDig.playerId) {
+            const dg = getIndv(ds, ML.lastDig.playerId);
+            dg.digNeg = (dg.digNeg || 0) + 1;
+          }
+          ML.lastDig.graded = true;
+        }
         const prevServing = ML.serving;
         if (winner === 'home') ML.scoreHome++; else ML.scoreAway++;
         addMLLog(reason, winner === 'home' ? 'emerald' : 'rose');
@@ -4679,9 +5031,35 @@
           e.preventDefault();
           const now = Date.now();
           if (now - lastTap < 310) {
-            // Double-tap ball = DEAD BALL! Awards point to opposing side of ball's half.
+            // Double-tap ball = immediate rally end!
+            // If triggered after a 2-touch setter dump or 3-touch attack over the net, auto-log Attack Point!
+            hideMLPopup();
             const ballSide = ML.ball.y >= MC.netY ? 'home' : 'away';
             const winner = ballSide === 'home' ? 'away' : 'home';
+            const sq = getGridSquare(ML.ball, ballSide);
+            if (ML.pendingAttack && winner === ML.pendingAttack.attSide) {
+              const pa = ML.pendingAttack;
+              ML.pendingAttack = null;
+              logAttackOutcome(pa.attSide, pa.attPl, 'kill', pa.sq ?? sq);
+              lastTap = 0;
+              return;
+            }
+            if (ML.rallyStep === 'attack' && winner === ML.activeSide) {
+              const attPl = ML.lastHitter?.player || null;
+              ML.pendingAttack = null;
+              logAttackOutcome(ML.activeSide, attPl, 'kill', sq);
+              lastTap = 0;
+              return;
+            }
+            if ((ML.rallyStep === 'set' || ML.touchCount === 2) && winner === ML.activeSide) {
+              const setterOnCourt = getCourtPlayers(ML.activeSide).find(cp => cp.player.pos === 'S');
+              const dumpPl = setterOnCourt?.player || ML.lastHitter?.player || null;
+              ML.pendingAttack = null;
+              logAttackOutcome(ML.activeSide, dumpPl, 'kill', sq);
+              lastTap = 0;
+              return;
+            }
+            ML.pendingAttack = null;
             awardMatchPoint(winner, `Dead ball (double-tap) → ${winner.toUpperCase()} pt`);
             lastTap = 0;
             return;
@@ -4690,11 +5068,7 @@
           dragging = true;
           dragStart = { x: ML.ball.x, y: ML.ball.y };
           ML.lastDragStart = dragStart;
-          if (ML.rallyStep === 'attack') {
-            const defSide = ML.activeSide === 'home' ? 'away' : 'home';
-            const startBlk = findNearestPlayer(dragStart, defSide, 40);
-            if (startBlk && startBlk.isNetBlocker) ML.blockTouched = startBlk;
-          }
+          // Blocker contact is only triggered when dropped directly on a blocker token
           ball.classList.add('dragging');
           try { ball.setPointerCapture(e.pointerId); } catch {}
         });
@@ -4713,12 +5087,7 @@
             }
             renderBallTrail({ x1: dragStart.x, y1: dragStart.y, x2: ML.ball.x, y2: ML.ball.y, touch: getCurrentTouchNum() });
           }
-          // Detect live blocker touch during an attack drag
-          if (ML.rallyStep === 'attack') {
-            const defSide = ML.activeSide === 'home' ? 'away' : 'home';
-            const hitBlk = findNearestPlayer(ML.ball, defSide, 36);
-            if (hitBlk && hitBlk.isNetBlocker) ML.blockTouched = hitBlk;
-          }
+
         });
 
         function finishDrag(e) {
@@ -4808,13 +5177,14 @@
           return;
         }
 
-        // 1b. NON-3-TOUCH CROSS-NET PLAY (free ball, 1-touch overpass, 2-touch dump/tip from opp side)
+        // 1b. NON-3-TOUCH CROSS-NET PLAY (2-touch setter dump = trackable attack; 1-touch overpass/free ball = 1st touch reset)
         const dStart = ML.lastDragStart;
         const crossedMidline = dStart && ((dStart.y >= MC.netY) !== (pt.y >= MC.netY));
         if (ML.rallyStep !== 'serve' && ML.rallyStep !== 'attack' && crossedMidline) {
           const fromSide = dStart.y >= MC.netY ? 'home' : 'away';
           if (fromSide !== dropSide) {
             const box = dropSide === 'home' ? MC.home : MC.away;
+            const dumpSq = getGridSquare(pt, dropSide);
             const resetToFirstTouch = (label) => {
               ML.blockTouched = null;
               ML.activeSide = dropSide;
@@ -4827,6 +5197,39 @@
               updateMLStatus(`1st touch (${dropSide.toUpperCase()}) — drag ball to set`);
               renderMatchCourt();
             };
+
+            // 2-touch cross-net setter dump: track as Attack Pt / Attack Err
+            const isSetterDump = (ML.rallyStep === 'set' || ML.touchCount === 2);
+            if (isSetterDump) {
+              const nearStart = findNearestPlayer(dStart, fromSide, 78);
+              const setterOnCourt = getCourtPlayers(fromSide).find(cp => cp.player.pos === 'S');
+              const dumpPl = (nearStart?.player?.pos === 'S' ? nearStart.player : setterOnCourt?.player) || nearStart?.player || null;
+              if (isInBox(pt, box)) {
+                ML.pendingAttack = { attSide: fromSide, attPl: dumpPl, sq: dumpSq, defSide: dropSide, isDump: true };
+                showMLPopup([
+                  { label: `IN · Sq ${dumpSq} (Dump Pt)`, cls: 'bg-emerald-600 hover:bg-emerald-500 text-white', onClick: () => { ML.pendingAttack = null; logAttackOutcome(fromSide, dumpPl, 'kill', dumpSq); } },
+                  { label: 'Keep in Play (1st)', cls: 'bg-sky-600 hover:bg-sky-500 text-white', onClick: () => { ML.pendingAttack = null;
+                    if (dumpPl) {
+                      const sk = ML.lastSetSystem === 'OOS' ? 'attOOS' : 'attIS';
+                      ML.stats[fromSide].team.attTot++; ML.stats[fromSide].team[sk].tot++;
+                      bumpSq(ML.stats[fromSide].team.attSq, dumpSq, 'dug');
+                      const di = getIndv(fromSide, dumpPl.id);
+                      di.attTot++; di[sk].tot++;
+                      bumpSq(di.attSq, dumpSq, 'dug');
+                    }
+                    resetToFirstTouch(`Setter dump dug → ${dropSide.toUpperCase()} 1st`);
+                  }}
+                ]);
+              } else {
+                showMLPopup([
+                  { label: 'OUT (Dump Err)', cls: 'bg-rose-600 hover:bg-rose-500 text-white', onClick: () => logAttackOutcome(fromSide, dumpPl, 'err', dumpSq) },
+                  { label: 'Keep in Play (1st)', cls: 'bg-sky-600 hover:bg-sky-500 text-white', onClick: () => resetToFirstTouch(`Saved dump → ${dropSide.toUpperCase()} 1st`) }
+                ]);
+              }
+              return;
+            }
+
+            // 1-touch overpass / free ball: no attack tracked, reset to 1st touch
             if (isInBox(pt, box)) {
               const recv = findNearestPlayer(pt, dropSide, 62);
               resetToFirstTouch(`Over net → ${dropSide.toUpperCase()} 1st${recv ? ' #' + recv.player.number : ''}`);
@@ -4850,11 +5253,33 @@
           if (isSetter) {
             ML.stats[dropSide].team.setSetter++;
             getIndv(dropSide, near.player.id).setSetter++;
-            addMLLog(`#${near.player.number} In-Sys set`, 'sky');
+            // Grade pending dig as +ve (to setter in front pos 2/3)
+            if (ML.lastDig && !ML.lastDig.graded && ML.lastDig.side === dropSide) {
+              ML.stats[dropSide].team.digPos = (ML.stats[dropSide].team.digPos || 0) + 1;
+              if (ML.lastDig.playerId) {
+                const dg = getIndv(dropSide, ML.lastDig.playerId);
+                dg.digPos = (dg.digPos || 0) + 1;
+              }
+              ML.lastDig.graded = true;
+              addMLLog(`Dig +ve → #${near.player.number} In-Sys set`, 'emerald');
+            } else {
+              addMLLog(`#${near.player.number} In-Sys set`, 'sky');
+            }
           } else {
             ML.stats[dropSide].team.setOOS++;
             if (near) getIndv(dropSide, near.player.id).setOOS++;
-            addMLLog(`OOS set${near ? ' #' + near.player.number : ''}`, 'amber');
+            // Grade pending dig as =ve (out of system)
+            if (ML.lastDig && !ML.lastDig.graded && ML.lastDig.side === dropSide) {
+              ML.stats[dropSide].team.digEq = (ML.stats[dropSide].team.digEq || 0) + 1;
+              if (ML.lastDig.playerId) {
+                const dg = getIndv(dropSide, ML.lastDig.playerId);
+                dg.digEq = (dg.digEq || 0) + 1;
+              }
+              ML.lastDig.graded = true;
+              addMLLog(`Dig =ve (OOS set${near ? ' #' + near.player.number : ''})`, 'amber');
+            } else {
+              addMLLog(`OOS set${near ? ' #' + near.player.number : ''}`, 'amber');
+            }
           }
           ML.touchCount = 2;
           ML.rallyStep = 'set';
@@ -4900,27 +5325,13 @@
           if (sqEl) sqEl.classList.add('grid-sq-active');
         }
 
-        // Automatic Block Point / Block Out (Touchout) detection
+        // Block decision popover ONLY when dropped directly onto an active defending blocker token
         if (ML.rallyStep === 'attack') {
           const attSide = ML.activeSide;
           const defSide = attSide === 'home' ? 'away' : 'home';
-          const defBox = defSide === 'home' ? MC.home : MC.away;
-          const defBlocker = findNearestPlayer(pt, defSide, 42);
-          const touchedBlk = (defBlocker && defBlocker.isNetBlocker) ? defBlocker : ML.blockTouched;
-          const nearNet = Math.abs(pt.y - MC.netY) <= 68;
+          const defBlocker = findNearestPlayer(pt, defSide, 36);
           const attPl = ML.lastHitter?.player;
 
-          // Helper: check if ANY recent attack trail segment crossed/stopped at an active defending blocker
-          const lastSeg = ML.ballTrail[ML.ballTrail.length - 1];
-          const segHitBlocker = touchedBlk || (lastSeg ? getCourtPlayers(defSide).find(cp => {
-            if (!cp.isNetBlocker) return false;
-            const dx = lastSeg.x2 - lastSeg.x1, dy = lastSeg.y2 - lastSeg.y1;
-            const len2 = dx * dx + dy * dy;
-            const t = len2 > 0 ? Math.max(0, Math.min(1, ((cp.sx - lastSeg.x1) * dx + (cp.sy - lastSeg.y1) * dy) / len2)) : 0;
-            return Math.hypot(cp.sx - (lastSeg.x1 + t * dx), cp.sy - (lastSeg.y1 + t * dy)) <= 32;
-          }) : null);
-
-          // Helper: record attack attempt as kept in play & transition to fresh 1st touch (FIVB: block touch != 1st hit)
           const continueAfterBlock = (newSide, labelText) => {
             if (attPl) {
               const sk = ML.lastSetSystem === 'OOS' ? 'attOOS' : 'attIS';
@@ -4937,7 +5348,6 @@
             ML.touchCount = 1;
             ML.rallyStep = 'reception';
             ML.lastSetSystem = 'IS';
-            // Side with the fresh 1st touch shifts to Neutral Offensive (sideout); opponent to Neutral Defensive
             if (newSide === 'home') { ML.homePhase = 'sideout'; ML.awayPhase = 'neutral_def'; }
             else { ML.awayPhase = 'sideout'; ML.homePhase = 'neutral_def'; }
             addMLLog(labelText, 'amber');
@@ -4945,41 +5355,6 @@
             renderMatchCourt();
           };
 
-          // Case A: Ball returned to ATTACKING side after touching blocker -> either COVER (1st touch) or AUTO BLOCK PT
-          if (dropSide === attSide && segHitBlocker && (nearNet || ML.blockTouched)) {
-            const coverPl = findNearestPlayer(pt, attSide, 56);
-            if (coverPl && (!nearNet || Math.hypot(coverPl.sx - pt.x, coverPl.sy - pt.y) <= 44)) {
-              // Deflected off block & covered by attacking team -> fresh 1st touch for attSide!
-              showToast(`Block covered (#${coverPl.player.number}) → ${attSide.toUpperCase()} 1st touch`);
-              continueAfterBlock(attSide, `Block cover #${coverPl.player.number} (${attSide.toUpperCase()} 1st)`);
-              return;
-            }
-            // No cover nearby near net -> AUTO BLOCK POINT!
-            ML.stats[defSide].team.blkPts++;
-            getIndv(defSide, segHitBlocker.player.id).blkPts++;
-            ML.blockTouched = null;
-            showToast(`Auto Block Pt (#${segHitBlocker.player.number})`);
-            logAttackOutcome(attSide, attPl, 'blocked', sq, defSide);
-            return;
-          }
-
-          // Case B: Touched/deflected off a blocker and went OUT OF BOUNDS on defending side -> AUTO BLOCK OUT (Touchout)!
-          if (dropSide === defSide && !isInBox(pt, defBox) && segHitBlocker) {
-            ML.blockTouched = null;
-            showToast(`Auto Block Out off #${segHitBlocker.player.number} → Attack Pt`);
-            logAttackOutcome(attSide, attPl, 'kill', sq);
-            return;
-          }
-
-          // Case C: Touched a blocker & deflected IN BOUNDS away from blocker on defending side -> DEFENDING 1st TOUCH!
-          if (dropSide === defSide && isInBox(pt, defBox) && ML.blockTouched && (!defBlocker || Math.hypot(defBlocker.sx - pt.x, defBlocker.sy - pt.y) > 36)) {
-            const digPl = findNearestPlayer(pt, defSide, 60);
-            showToast(`Block touch in bounds → ${defSide.toUpperCase()} 1st touch${digPl ? ' #' + digPl.player.number : ''}`);
-            continueAfterBlock(defSide, `Block touch → ${defSide.toUpperCase()} 1st${digPl ? ' #' + digPl.player.number : ''}`);
-            return;
-          }
-
-          // Case D: Stopped right on a blocker token -> remember contact & offer quick decision popover
           if (defBlocker && defBlocker.isNetBlocker && dropSide === defSide && Math.hypot(defBlocker.sx - pt.x, defBlocker.sy - pt.y) <= 36) {
             ML.blockTouched = defBlocker;
             showMLPopup([
@@ -5002,18 +5377,19 @@
                 }
               },
               {
-                label: `Def 1st`,
+                label: 'Def 1st',
                 cls: 'bg-sky-600 hover:bg-sky-500 text-white',
                 onClick: () => continueAfterBlock(defSide, `Block touch → ${defSide.toUpperCase()} 1st`)
               },
               {
-                label: `Att Cover`,
+                label: 'Att Cover',
                 cls: 'bg-amber-500 text-slate-950 hover:bg-amber-400',
                 onClick: () => continueAfterBlock(attSide, `Block covered → ${attSide.toUpperCase()} 1st`)
               }
             ]);
             return;
           }
+          ML.blockTouched = null;
         }
 
         if (dropSide !== ML.activeSide) {
@@ -5025,9 +5401,10 @@
               { label: 'Keep in Play', cls: 'bg-sky-600 text-white', onClick: () => { ML.activeSide = dropSide; ML.touchCount = 1; ML.rallyStep = 'reception'; renderMatchCourt(); } }
             ]);
           } else {
+            ML.pendingAttack = { attSide, attPl, sq, defSide: dropSide, isDump: false };
             showMLPopup([
-              { label: `IN · Sq ${sq} (Attack Pt)`, cls: 'bg-emerald-600 hover:bg-emerald-500 text-white', onClick: () => logAttackOutcome(attSide, attPl, 'kill', sq) },
-              { label: 'Dug → In Play', cls: 'bg-sky-600 hover:bg-sky-500 text-white', onClick: () => {
+              { label: `IN · Sq ${sq} (Attack Pt)`, cls: 'bg-emerald-600 hover:bg-emerald-500 text-white', onClick: () => { ML.pendingAttack = null; logAttackOutcome(attSide, attPl, 'kill', sq); } },
+              { label: 'Dug → In Play', cls: 'bg-sky-600 hover:bg-sky-500 text-white', onClick: () => { ML.pendingAttack = null;
                 if (attPl) {
                   const sk = ML.lastSetSystem === 'OOS' ? 'attOOS' : 'attIS';
                   ML.stats[attSide].team.attTot++; ML.stats[attSide].team[sk].tot++;
@@ -5036,12 +5413,19 @@
                   di.attTot++; di[sk].tot++;
                   bumpSq(di.attSq, sq, 'dug');
                 }
+                const diggerCp = findNearestPlayer(pt, dropSide, 62);
+                ML.stats[dropSide].team.digTot = (ML.stats[dropSide].team.digTot || 0) + 1;
+                if (diggerCp) {
+                  const dg = getIndv(dropSide, diggerCp.player.id);
+                  dg.digTot = (dg.digTot || 0) + 1;
+                }
+                ML.lastDig = { side: dropSide, playerId: diggerCp?.player?.id || null, graded: false };
                 ML.activeSide = dropSide;
                 ML.touchCount = 1;
                 ML.rallyStep = 'reception';
                 if (dropSide === 'home') { ML.homePhase = 'sideout'; ML.awayPhase = 'neutral_def'; }
                 else { ML.awayPhase = 'sideout'; ML.homePhase = 'neutral_def'; }
-                addMLLog(`Dug at Sq ${sq}`, 'sky');
+                addMLLog(`Dug at Sq ${sq}${diggerCp ? ' #' + diggerCp.player.number : ''}`, 'sky');
                 renderMatchCourt();
               }}
             ]);
@@ -5314,6 +5698,10 @@
                   ML.selectedBench = null;
                   return;
                 }
+                if (ML.rallyStep === 'serve') {
+                  openQuickPosPopup(cur.side, cur.player, 'court', cur.basePlayer, cur.slotKey);
+                  return;
+                }
                 if (!cur.isServerReady && Math.abs(cur.sy - MC.netY) < 170) {
                   const set = ML.disabledBlockers[cur.side];
                   if (set.has(cur.player.id)) set.delete(cur.player.id);
@@ -5378,6 +5766,52 @@
                 const bEl = document.getElementById('matchBall');
                 if (bEl) bEl.classList.remove('dragging');
                 try { g.releasePointerCapture(e.pointerId); } catch {}
+
+                // If player token was dragged to the ball -> automatically log a Dig attempt!
+                const cur = g._cp;
+                if (g._didDrag && cur && !cur.isServerReady && ML.rallyStep !== 'serve') {
+                  const pt = svgPt(svg, e);
+                  const distToBall = Math.hypot(pt.x - ML.ball.x, pt.y - ML.ball.y);
+                  if (distToBall <= 52) {
+                    const defSide = cur.side;
+                    const pa = ML.pendingAttack;
+                    const attSide = pa ? pa.attSide : (ML.activeSide !== defSide ? ML.activeSide : null);
+                    const attPl = pa ? pa.attPl : ML.lastHitter?.player;
+                    const digSq = pa?.sq ?? getGridSquare(ML.ball, defSide);
+                    if (attSide && attSide !== defSide) {
+                      hideMLPopup();
+                      ML.pendingAttack = null;
+                      // Record attack attempt as dug
+                      if (attPl) {
+                        const sk = ML.lastSetSystem === 'OOS' ? 'attOOS' : 'attIS';
+                        ML.stats[attSide].team.attTot++;
+                        ML.stats[attSide].team[sk].tot++;
+                        bumpSq(ML.stats[attSide].team.attSq, digSq, 'dug');
+                        const di = getIndv(attSide, attPl.id);
+                        di.attTot++;
+                        di[sk].tot++;
+                        bumpSq(di.attSq, digSq, 'dug');
+                      }
+                      // Record dig attempt on defender & team (graded on next touch or rally end)
+                      ML.stats[defSide].team.digTot = (ML.stats[defSide].team.digTot || 0) + 1;
+                      const defInd = getIndv(defSide, cur.player.id);
+                      defInd.digTot = (defInd.digTot || 0) + 1;
+                      ML.lastDig = { side: defSide, playerId: cur.player.id, graded: false };
+
+                      ML.activeSide = defSide;
+                      ML.touchCount = 1;
+                      ML.rallyStep = 'reception';
+                      ML.lastSetSystem = 'IS';
+                      if (defSide === 'home') { ML.homePhase = 'sideout'; ML.awayPhase = 'neutral_def'; }
+                      else { ML.awayPhase = 'sideout'; ML.homePhase = 'neutral_def'; }
+                      addMLLog(`Dig attempt #${cur.player.number}${digSq ? ' (Sq ' + digSq + ')' : ''}`, 'sky');
+                      showToast(`Dig logged (#${cur.player.number})`);
+                      updateMLStatus(`1st touch (${defSide.toUpperCase()}) — drag ball to set`);
+                      renderMatchCourt();
+                      return;
+                    }
+                  }
+                }
               };
               g.addEventListener('pointerup', endPlayerDrag);
               g.addEventListener('pointercancel', endPlayerDrag);
@@ -5446,8 +5880,141 @@
         });
       }
 
+      function closeQuickPosPopup() {
+        ML.quickPosTarget = null;
+        const pop = document.getElementById('mlQuickPosPopup');
+        if (pop) { pop.classList.add('hidden'); pop.innerHTML = ''; }
+      }
+
+      function tryAutoDoubleSubSOp(side, triggerPlayerId) {
+        const all = side === 'home' ? ML.homeAll : ML.awayAll;
+        const lineup = side === 'home' ? ML.homeLineup : ML.awayLineup;
+        const sIdx = SLOT_KEYS.indexOf('S');
+        const opIdx = SLOT_KEYS.indexOf('OP');
+        if (sIdx === -1 || opIdx === -1) return false;
+        const sOn = lineup[sIdx];
+        const opOn = lineup[opIdx];
+        const onIds = new Set(lineup.map(x => x.id));
+        const bench = all.filter(p => !onIds.has(p.id) && p.pos !== 'L');
+        const triggerP = all.find(p => p.id === triggerPlayerId);
+        let inForS = null, inForOp = null;
+        if (triggerP && bench.some(b => b.id === triggerP.id)) {
+          if (playerHasRole(triggerP, 'OP')) {
+            inForS = triggerP;
+            inForOp = bench.find(b => b.id !== triggerP.id && playerHasRole(b, 'S'));
+          } else if (playerHasRole(triggerP, 'S')) {
+            inForOp = triggerP;
+            inForS = bench.find(b => b.id !== triggerP.id && playerHasRole(b, 'OP'));
+          }
+        }
+        if (!inForS || !inForOp) {
+          inForS = bench.find(b => playerHasRole(b, 'OP'));
+          inForOp = bench.find(b => b.id !== inForS?.id && playerHasRole(b, 'S'));
+        }
+        if (!inForS || !inForOp || !sOn || !opOn) {
+          showToast('Need an S and OP on bench for Double Sub');
+          return false;
+        }
+        performSub(side, inForS.id, sOn.id, { silentDoubleCheck: true });
+        performSub(side, inForOp.id, opOn.id, { silentDoubleCheck: true });
+        ML.doubleSubActive[side] = !ML.doubleSubActive[side];
+        addMLLog(`Double Sub (S↔OP): #${inForS.number}/#${inForOp.number}`, 'sky');
+        showToast(`Double Sub detected (${side.toUpperCase()} S ↔ OP)!`);
+        closeQuickPosPopup();
+        renderMatchCourt();
+        return true;
+      }
+
+      function openQuickPosPopup(side, player, location, basePlayer = null, slotKey = null) {
+        if (!player) return;
+        const pop = document.getElementById('mlQuickPosPopup');
+        if (!pop) return;
+        ML.quickPosTarget = { side, playerId: player.id, location };
+        const arr = getPlayerPositions(player);
+        const sideLabel = side === 'home' ? 'HOME' : 'AWAY';
+        const sideColor = side === 'home' ? 'text-sky-300' : 'text-rose-300';
+        const locLabel = location === 'bench' ? 'Bench' : `${slotKey || ''}`;
+
+        pop.innerHTML = '';
+        const hdr = document.createElement('div');
+        hdr.className = 'flex items-center justify-between gap-3';
+        hdr.innerHTML = `<div class="flex items-center gap-1.5 min-w-0">
+          <span class="text-xs font-extrabold text-white">#${player.number}</span>
+          <span class="text-[11px] font-semibold text-slate-300 truncate max-w-[110px]">${player.name || ''}</span>
+          <span class="text-[9px] font-extrabold uppercase ${sideColor}">${sideLabel} ${locLabel}</span>
+        </div>`;
+        const closeB = document.createElement('button');
+        closeB.type = 'button';
+        closeB.className = 'px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-[10px] font-bold';
+        closeB.textContent = '×';
+        closeB.addEventListener('click', closeQuickPosPopup);
+        hdr.appendChild(closeB);
+        pop.appendChild(hdr);
+
+        // Position pills
+        const posRow = document.createElement('div');
+        posRow.className = 'flex items-center gap-1 flex-wrap';
+        POSITIONS.forEach(pos => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          const isCur = player.pos === pos;
+          const isSaved = arr.includes(pos);
+          b.textContent = isCur ? `${pos} ✓` : isSaved ? `${pos}•` : pos;
+          b.className = `px-2 py-1 rounded-lg text-[11px] font-bold transition ${
+            isCur
+              ? 'bg-sky-500 text-white shadow-sm'
+              : isSaved
+                ? 'bg-indigo-500/35 text-indigo-100 border border-indigo-400/50'
+                : 'bg-slate-800 text-slate-400 hover:text-white border border-slate-700'
+          }`;
+          b.addEventListener('click', () => {
+            setPlayerPrimaryPosition(player, pos);
+            addMLLog(`#${player.number} → ${pos}`, 'sky');
+            showToast(`#${player.number} position set to ${pos}`);
+            openQuickPosPopup(side, player, location, basePlayer, slotKey);
+            renderMatchCourt();
+          });
+          posRow.appendChild(b);
+        });
+        pop.appendChild(posRow);
+
+        // Quick action row: Blocker toggle (court), Double Sub (S↔OP)
+        const actRow = document.createElement('div');
+        actRow.className = 'flex items-center gap-1.5 flex-wrap pt-1 border-t border-slate-800';
+        if (location === 'court') {
+          const blkSet = ML.disabledBlockers[side];
+          const isBlkOff = blkSet.has(player.id);
+          const blkBtn = document.createElement('button');
+          blkBtn.type = 'button';
+          blkBtn.className = 'px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-cyan-200 transition';
+          blkBtn.textContent = isBlkOff ? 'Enable Blocker' : 'Disable Blocker';
+          blkBtn.addEventListener('click', () => {
+            if (blkSet.has(player.id)) blkSet.delete(player.id);
+            else blkSet.add(player.id);
+            renderMatchCourt();
+            closeQuickPosPopup();
+          });
+          actRow.appendChild(blkBtn);
+        }
+        const canDouble = playerHasRole(player, 'S') || playerHasRole(player, 'OP') || slotKey === 'S' || slotKey === 'OP';
+        if (canDouble) {
+          const dsBtn = document.createElement('button');
+          dsBtn.type = 'button';
+          dsBtn.className = 'px-2 py-1 rounded-lg bg-cyan-600/30 hover:bg-cyan-600/50 border border-cyan-400/50 text-[10px] font-extrabold text-cyan-200 transition';
+          dsBtn.textContent = ML.doubleSubActive[side] ? 'Undo 2×Sub (S↔OP)' : '2×Sub (S↔OP)';
+          dsBtn.addEventListener('click', () => tryAutoDoubleSubSOp(side, player.id));
+          actRow.appendChild(dsBtn);
+        }
+        if (actRow.children.length > 0) pop.appendChild(actRow);
+
+        pop.classList.remove('hidden');
+      }
+
       function renderMatchBenches() {
         ['home', 'away'].forEach(side => {
+          const pill = document.getElementById(side === 'home' ? 'mlHomeDoubleSubPill' : 'mlAwayDoubleSubPill');
+          if (pill) pill.classList.toggle('hidden', !ML.doubleSubActive[side]);
+
           const all = side === 'home' ? ML.homeAll : ML.awayAll;
           const onIds = new Set((side === 'home' ? ML.homeLineup : ML.awayLineup).map(x => x.id));
           const bench = all.filter(p => !onIds.has(p.id));
@@ -5465,8 +6032,8 @@
                 : 'bg-rose-600 border-rose-300 text-white';
             const chip = document.createElement('div');
             chip.draggable = true;
-            chip.title = `#${p.number} ${p.pos} ${p.name || ''}`;
-            chip.className = `bench-chip shrink-0 w-11 h-11 rounded-full border-2 flex flex-col items-center justify-center leading-none shadow-md ${bgCls} ${
+            chip.title = `#${p.number} ${formatPlayerPosTooltip(p)} ${p.name || ''}`;
+            chip.className = `bench-chip rounded-full border-2 flex flex-col items-center justify-center leading-none shadow-md ${bgCls} ${
               sel ? 'selected' : ''
             } ${justOut ? 'sub-pop' : ''}`;
             chip.innerHTML = `<span class="text-xs font-extrabold">#${p.number}</span><span class="text-[8px] font-bold opacity-90">${p.pos}</span>`;
@@ -5476,28 +6043,72 @@
             });
             chip.addEventListener('dragend', () => chip.classList.remove('is-dragging'));
             chip.addEventListener('click', () => {
-              ML.selectedBench = sel ? null : { side, playerId: p.id };
+              if (sel) {
+                ML.selectedBench = null;
+                closeQuickPosPopup();
+              } else {
+                ML.selectedBench = { side, playerId: p.id };
+                if (ML.rallyStep === 'serve') {
+                  openQuickPosPopup(side, p, 'bench');
+                }
+                showToast(`Tap an on-court ${side.toUpperCase()} player to sub #${p.number}`);
+              }
               renderMatchBenches();
-              if (!sel) showToast(`Tap an on-court ${side.toUpperCase()} player to sub #${p.number}`);
             });
             wrap.appendChild(chip);
           });
         });
       }
 
-      function performSub(side, benchId, outBaseId) {
+      function performSub(side, benchId, outBaseId, opts = {}) {
         const all = side === 'home' ? ML.homeAll : ML.awayAll;
         const lineup = side === 'home' ? ML.homeLineup : ML.awayLineup;
         const subIn = all.find(p => p.id === benchId);
         const idx = lineup.findIndex(p => p.id === outBaseId);
         if (!subIn || idx === -1) return;
         const subOut = lineup[idx];
+        const slotKey = SLOT_KEYS[idx];
         lineup[idx] = subIn;
-        ML.lastSubKey = `${side}_${SLOT_KEYS[idx]}`;
+        ML.lastSubKey = `${side}_${slotKey}`;
         ML.lastSubOutKey = `${side}_${subOut.id}`;
         setTimeout(() => { ML.lastSubOutKey = null; }, 420);
         if (side === 'home') ML.homeSubs++; else ML.awaySubs++;
-        addMLLog(`Sub: #${subIn.number} in for #${subOut.number}`, 'amber');
+        addMLLog(`Sub: #${subIn.number} in for #${subOut.number} (${slotKey})`, 'amber');
+
+        // Record sub for automatic Double Substitution (S ↔ OP) detection
+        ML.recentSubs.push({
+          side,
+          slotKey,
+          inId: subIn.id,
+          inPos: subIn.pos,
+          inRoles: getPlayerPositions(subIn),
+          outId: subOut.id,
+          outPos: subOut.pos,
+          outRoles: getPlayerPositions(subOut),
+          scoreHome: ML.scoreHome,
+          scoreAway: ML.scoreAway,
+          ts: Date.now()
+        });
+
+        if (!opts.silentDoubleCheck && (slotKey === 'S' || slotKey === 'OP')) {
+          const samePointSubs = ML.recentSubs.filter(s =>
+            s.side === side &&
+            s.scoreHome === ML.scoreHome &&
+            s.scoreAway === ML.scoreAway &&
+            (s.slotKey === 'S' || s.slotKey === 'OP')
+          );
+          const hasS = samePointSubs.some(s => s.slotKey === 'S');
+          const hasOP = samePointSubs.some(s => s.slotKey === 'OP');
+          const sSwap = samePointSubs.some(s => s.slotKey === 'S' && (s.inRoles.includes('OP') || s.outRoles.includes('S')));
+          const opSwap = samePointSubs.some(s => s.slotKey === 'OP' && (s.inRoles.includes('S') || s.outRoles.includes('OP')));
+          if (hasS && hasOP && (sSwap || opSwap)) {
+            ML.doubleSubActive[side] = !ML.doubleSubActive[side];
+            addMLLog(`Double Sub detected: ${side.toUpperCase()} S ↔ OP`, 'sky');
+            showToast(`Double Sub detected (${side.toUpperCase()} S ↔ OP)!`);
+          }
+        }
+
+        if (ML.quickPosTarget && ML.quickPosTarget.location === 'bench') closeQuickPosPopup();
         renderMatchCourt();
       }
 
@@ -5864,6 +6475,10 @@
             ['Rec -ve', `${ht.recNeg} (${pct(ht.recNeg, ht.recTot)})`, `${at.recNeg} (${pct(at.recNeg, at.recTot)})`],
             ['Rec *-ve', `${ht.recStar} (${pct(ht.recStar, ht.recTot)})`, `${at.recStar} (${pct(at.recStar, at.recTot)})`],
             ['Block Pts', ht.blkPts, at.blkPts],
+            ['Dig Attempts', ht.digTot || 0, at.digTot || 0],
+            ['Dig +ve (to Setter 2/3)', `${ht.digPos || 0} (${pct(ht.digPos || 0, ht.digTot || 0)})`, `${at.digPos || 0} (${pct(at.digPos || 0, at.digTot || 0)})`],
+            ['Dig =ve (OOS)', `${ht.digEq || 0} (${pct(ht.digEq || 0, ht.digTot || 0)})`, `${at.digEq || 0} (${pct(at.digEq || 0, at.digTot || 0)})`],
+            ['Dig -ve (Lost / Touch Out)', `${ht.digNeg || 0} (${pct(ht.digNeg || 0, ht.digTot || 0)})`, `${at.digNeg || 0} (${pct(at.digNeg || 0, at.digTot || 0)})`],
             ['Team Errors', ht.teamErr, at.teamErr],
             ['Sets (In-Sys / OOS)', `${ht.setSetter} / ${ht.setOOS}`, `${at.setSetter} / ${at.setOOS}`]
           ];
@@ -5912,10 +6527,10 @@
         } else {
           const side = curStatsTab;
           const all = side === 'home' ? ML.homeAll : ML.awayAll;
-          body.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="text-[10px] uppercase text-slate-400 border-b border-slate-800"><tr><th class="py-2 pr-2">Player</th><th class="py-2 px-1.5 text-center">Att</th><th class="py-2 px-1.5 text-center">Kill</th><th class="py-2 px-1.5 text-center">Err</th><th class="py-2 px-1.5 text-center">+ve%</th><th class="py-2 px-1.5 text-center text-sky-400">IS Eff</th><th class="py-2 px-1.5 text-center text-amber-400">OOS Eff</th><th class="py-2 px-1.5 text-center">Ace</th><th class="py-2 px-1.5 text-center">S.Att</th><th class="py-2 px-1.5 text-center">S.Err</th><th class="py-2 px-1.5 text-center">Rec</th><th class="py-2 px-1.5 text-center">+ve</th><th class="py-2 px-1.5 text-center">=</th><th class="py-2 px-1.5 text-center">-ve</th><th class="py-2 px-1.5 text-center">*-ve</th><th class="py-2 px-1.5 text-center">Blk</th></tr></thead><tbody class="divide-y divide-slate-800/70">${
+          body.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="text-[10px] uppercase text-slate-400 border-b border-slate-800"><tr><th class="py-2 pr-2">Player</th><th class="py-2 px-1.5 text-center">Att</th><th class="py-2 px-1.5 text-center">Kill</th><th class="py-2 px-1.5 text-center">Err</th><th class="py-2 px-1.5 text-center">+ve%</th><th class="py-2 px-1.5 text-center text-sky-400">IS Eff</th><th class="py-2 px-1.5 text-center text-amber-400">OOS Eff</th><th class="py-2 px-1.5 text-center">Ace</th><th class="py-2 px-1.5 text-center">S.Att</th><th class="py-2 px-1.5 text-center">S.Err</th><th class="py-2 px-1.5 text-center">Rec</th><th class="py-2 px-1.5 text-center">+ve</th><th class="py-2 px-1.5 text-center">=</th><th class="py-2 px-1.5 text-center">-ve</th><th class="py-2 px-1.5 text-center">*-ve</th><th class="py-2 px-1.5 text-center">Blk</th><th class="py-2 px-1.5 text-center text-cyan-400">Dig</th><th class="py-2 px-1.5 text-center text-emerald-400">D+</th><th class="py-2 px-1.5 text-center text-amber-400">D=</th><th class="py-2 px-1.5 text-center text-rose-400">D-</th></tr></thead><tbody class="divide-y divide-slate-800/70">${
             all.map(p => {
               const s = ML.stats[side].indv[p.id] || makeEmptyIndvStats();
-              return `<tr><td class="py-2 pr-2 font-bold text-white whitespace-nowrap">#${p.number} <span class="text-slate-400 font-medium">${p.pos}</span></td><td class="py-2 px-1.5 text-center">${s.attTot}</td><td class="py-2 px-1.5 text-center text-emerald-400 font-bold">${s.attPts}</td><td class="py-2 px-1.5 text-center text-rose-400">${s.attErr}</td><td class="py-2 px-1.5 text-center">${pct(s.attPts, s.attTot)}</td><td class="py-2 px-1.5 text-center text-sky-300 font-bold">${effStr(s.attIS)}</td><td class="py-2 px-1.5 text-center text-amber-300 font-bold">${effStr(s.attOOS)}</td><td class="py-2 px-1.5 text-center">${s.srvPts}</td><td class="py-2 px-1.5 text-center">${s.srvTot}</td><td class="py-2 px-1.5 text-center">${s.srvErr}</td><td class="py-2 px-1.5 text-center">${s.recTot}</td><td class="py-2 px-1.5 text-center">${s.recPos}</td><td class="py-2 px-1.5 text-center">${s.recEq}</td><td class="py-2 px-1.5 text-center">${s.recNeg}</td><td class="py-2 px-1.5 text-center">${s.recStar}</td><td class="py-2 px-1.5 text-center font-bold">${s.blkPts}</td></tr>`;
+              return `<tr><td class="py-2 pr-2 font-bold text-white whitespace-nowrap">#${p.number} <span class="text-slate-400 font-medium">${p.pos}</span></td><td class="py-2 px-1.5 text-center">${s.attTot}</td><td class="py-2 px-1.5 text-center text-emerald-400 font-bold">${s.attPts}</td><td class="py-2 px-1.5 text-center text-rose-400">${s.attErr}</td><td class="py-2 px-1.5 text-center">${pct(s.attPts, s.attTot)}</td><td class="py-2 px-1.5 text-center text-sky-300 font-bold">${effStr(s.attIS)}</td><td class="py-2 px-1.5 text-center text-amber-300 font-bold">${effStr(s.attOOS)}</td><td class="py-2 px-1.5 text-center">${s.srvPts}</td><td class="py-2 px-1.5 text-center">${s.srvTot}</td><td class="py-2 px-1.5 text-center">${s.srvErr}</td><td class="py-2 px-1.5 text-center">${s.recTot}</td><td class="py-2 px-1.5 text-center">${s.recPos}</td><td class="py-2 px-1.5 text-center">${s.recEq}</td><td class="py-2 px-1.5 text-center">${s.recNeg}</td><td class="py-2 px-1.5 text-center">${s.recStar}</td><td class="py-2 px-1.5 text-center font-bold">${s.blkPts}</td><td class="py-2 px-1.5 text-center font-bold text-cyan-300">${s.digTot || 0}</td><td class="py-2 px-1.5 text-center text-emerald-300">${s.digPos || 0}</td><td class="py-2 px-1.5 text-center text-amber-300">${s.digEq || 0}</td><td class="py-2 px-1.5 text-center text-rose-300">${s.digNeg || 0}</td></tr>`;
             }).join('')
           }</tbody></table></div>`;
         }
