@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T04:29:52.772Z",
+  "updatedAt": "2026-12-24T02:21:41.213Z",
   "savedRosters": {
     "roster_default": {
       "id": "roster_default",
@@ -9,85 +9,127 @@
           "id": "p14",
           "number": "1",
           "pos": "OH",
-          "name": "OH1"
+          "name": "OH1",
+          "positions": [
+            "OH"
+          ]
         },
         {
           "id": "p_1797999299678",
           "number": "2",
           "pos": "OH",
-          "name": "OH2"
+          "name": "OH2",
+          "positions": [
+            "OH"
+          ]
         },
         {
           "id": "p_1797999300685",
           "number": "3",
           "pos": "OH",
-          "name": "OH3"
+          "name": "OH3",
+          "positions": [
+            "OH"
+          ]
         },
         {
           "id": "p_1797999305686",
           "number": "4",
           "pos": "OH",
-          "name": "OH4"
+          "name": "OH4",
+          "positions": [
+            "OH"
+          ]
         },
         {
           "id": "p_1797999306194",
           "number": "5",
           "pos": "OP",
-          "name": "OP1"
+          "name": "OP1",
+          "positions": [
+            "OP"
+          ]
         },
         {
           "id": "p_1797999306427",
           "number": "6",
           "pos": "OP",
-          "name": "OP2"
+          "name": "OP2",
+          "positions": [
+            "OP"
+          ]
         },
         {
           "id": "p_1797999306627",
           "number": "7",
           "pos": "MB",
-          "name": "MB1"
+          "name": "MB1",
+          "positions": [
+            "MB"
+          ]
         },
         {
           "id": "p_1797999306818",
           "number": "8",
           "pos": "MB",
-          "name": "MB2"
+          "name": "MB2",
+          "positions": [
+            "MB"
+          ]
         },
         {
           "id": "p_1797999307010",
           "number": "9",
           "pos": "MB",
-          "name": "MB3"
+          "name": "MB3",
+          "positions": [
+            "MB"
+          ]
         },
         {
           "id": "p_1797999307193",
           "number": "10",
           "pos": "S",
-          "name": "S1"
+          "name": "S1",
+          "positions": [
+            "S"
+          ]
         },
         {
           "id": "p_1797999307343",
           "number": "11",
           "pos": "S",
-          "name": "S2"
+          "name": "S2",
+          "positions": [
+            "S"
+          ]
         },
         {
           "id": "p_1797999308444",
           "number": "12",
           "pos": "L",
-          "name": "S3"
+          "name": "S3",
+          "positions": [
+            "L"
+          ]
         },
         {
           "id": "p_1797999309062",
           "number": "13",
           "pos": "L",
-          "name": "L1"
+          "name": "L1",
+          "positions": [
+            "L"
+          ]
         },
         {
           "id": "p_1797999310211",
           "number": "14",
           "pos": "SS",
-          "name": "L2"
+          "name": "L2",
+          "positions": [
+            "SS"
+          ]
         }
       ]
     },
@@ -99,85 +141,138 @@
           "id": "p14",
           "number": "1",
           "pos": "S",
-          "name": "NCH"
+          "name": "NCH",
+          "positions": [
+            "S",
+            "OP"
+          ]
         },
         {
           "id": "p_1797999726356",
           "number": "2",
           "pos": "L",
-          "name": "HCL"
+          "name": "HCL",
+          "positions": [
+            "L"
+          ]
         },
         {
           "id": "p_1797999734396",
           "number": "3",
           "pos": "OH",
-          "name": "HCF"
+          "name": "HCF",
+          "positions": [
+            "OH"
+          ]
         },
         {
           "id": "p_1797999741130",
           "number": "4",
           "pos": "MB",
-          "name": "LKH"
+          "name": "LKH",
+          "positions": [
+            "MB",
+            "OP"
+          ]
         },
         {
           "id": "p_1797999749463",
           "number": "5",
           "pos": "MB",
-          "name": "HTC"
+          "name": "HTC",
+          "positions": [
+            "MB"
+          ]
         },
         {
           "id": "p_1797999757004",
           "number": "6",
           "pos": "S",
-          "name": "CSC"
+          "name": "CSC",
+          "positions": [
+            "S",
+            "OP"
+          ]
         },
         {
           "id": "p_1797999763929",
           "number": "7",
           "pos": "S",
-          "name": "CPK"
+          "name": "CPK",
+          "positions": [
+            "S",
+            "OP"
+          ]
         },
         {
           "id": "p_1797999769955",
           "number": "8",
           "pos": "OH",
-          "name": "LYK"
+          "name": "LYK",
+          "positions": [
+            "OH"
+          ]
         },
         {
           "id": "p_1797999775877",
           "number": "9",
           "pos": "OP",
-          "name": "LTY"
+          "name": "LTY",
+          "positions": [
+            "OP",
+            "OH"
+          ]
         },
         {
           "id": "p_1797999781412",
           "number": "10",
           "pos": "S",
-          "name": "CCL"
+          "name": "CCL",
+          "positions": [
+            "S",
+            "OP"
+          ]
         },
         {
           "id": "p_1797999787597",
           "number": "11",
           "pos": "OH",
-          "name": "HYH"
+          "name": "HYH",
+          "positions": [
+            "OH",
+            "MB"
+          ]
         },
         {
           "id": "p_1797999793736",
           "number": "12",
           "pos": "OH",
-          "name": "WCK"
+          "name": "WCK",
+          "positions": [
+            "OH",
+            "OP",
+            "MB"
+          ]
         },
         {
           "id": "p_1797999800279",
           "number": "13",
           "pos": "MB",
-          "name": "TYC"
+          "name": "TYC",
+          "positions": [
+            "MB",
+            "OH"
+          ]
         },
         {
           "id": "p_1797999806222",
           "number": "14",
           "pos": "SS",
-          "name": "CCS"
+          "name": "CCS",
+          "positions": [
+            "SS",
+            "OP"
+          ]
         }
       ]
     },
@@ -189,79 +284,127 @@
           "id": "p14",
           "number": "1",
           "pos": "L",
-          "name": "HCL"
+          "name": "HCL",
+          "positions": [
+            "L"
+          ]
         },
         {
           "id": "p_1797999855546",
           "number": "2",
           "pos": "S",
-          "name": "NCH"
+          "name": "NCH",
+          "positions": [
+            "S",
+            "OP"
+          ]
         },
         {
           "id": "p_1797999860267",
           "number": "3",
           "pos": "OH",
-          "name": "LLC"
+          "name": "LLC",
+          "positions": [
+            "OH",
+            "OP"
+          ]
         },
         {
           "id": "p_1797999869289",
           "number": "4",
           "pos": "OP",
-          "name": "LTY"
+          "name": "LTY",
+          "positions": [
+            "OP"
+          ]
         },
         {
           "id": "p_1797999875493",
           "number": "5",
           "pos": "S",
-          "name": "CPK"
+          "name": "CPK",
+          "positions": [
+            "S",
+            "OP"
+          ]
         },
         {
           "id": "p_1797999880718",
           "number": "6",
           "pos": "OH",
-          "name": "WCK"
+          "name": "WCK",
+          "positions": [
+            "OH",
+            "OP",
+            "MB"
+          ]
         },
         {
           "id": "p_1797999887098",
           "number": "7",
           "pos": "OH",
-          "name": "HYH"
+          "name": "HYH",
+          "positions": [
+            "OH",
+            "MB"
+          ]
         },
         {
           "id": "p_1797999894182",
           "number": "8",
           "pos": "S",
-          "name": "CCL"
+          "name": "CCL",
+          "positions": [
+            "S",
+            "OP"
+          ]
         },
         {
           "id": "p_1797999900784",
           "number": "9",
           "pos": "OH",
-          "name": "LYH"
+          "name": "LYH",
+          "positions": [
+            "OH"
+          ]
         },
         {
           "id": "p_1797999908248",
           "number": "10",
           "pos": "SS",
-          "name": "CCS"
+          "name": "CCS",
+          "positions": [
+            "SS",
+            "OP"
+          ]
         },
         {
           "id": "p_1797999914875",
           "number": "11",
           "pos": "OH",
-          "name": "LYK"
+          "name": "LYK",
+          "positions": [
+            "OH"
+          ]
         },
         {
           "id": "p_1797999921014",
           "number": "12",
           "pos": "MB",
-          "name": "HTC"
+          "name": "HTC",
+          "positions": [
+            "MB"
+          ]
         },
         {
           "id": "p_1797999927429",
           "number": "13",
-          "pos": "OH",
-          "name": "TYC"
+          "pos": "MB",
+          "name": "TYC",
+          "positions": [
+            "MB",
+            "OH"
+          ]
         }
       ]
     },
@@ -273,85 +416,284 @@
           "id": "p1",
           "number": "1",
           "pos": "S",
-          "name": "FCW"
+          "name": "FCW",
+          "positions": [
+            "S"
+          ]
         },
         {
           "id": "p_1798000079508",
           "number": "2",
           "pos": "MB",
-          "name": "HCN"
+          "name": "HCN",
+          "positions": [
+            "MB"
+          ]
         },
         {
           "id": "p_1798000084352",
           "number": "3",
           "pos": "L",
-          "name": "LTT"
+          "name": "LTT",
+          "positions": [
+            "L"
+          ]
         },
         {
           "id": "p_1798000111969",
           "number": "4",
           "pos": "OH",
-          "name": "CLL"
+          "name": "CLL",
+          "positions": [
+            "OH",
+            "MB",
+            "OP"
+          ]
         },
         {
           "id": "p_1798000117719",
           "number": "5",
           "pos": "S",
-          "name": "FKK"
+          "name": "FKK",
+          "positions": [
+            "S"
+          ]
         },
         {
           "id": "p_1798000126685",
           "number": "6",
           "pos": "OH",
-          "name": "LCL"
+          "name": "LCL",
+          "positions": [
+            "OH"
+          ]
         },
         {
           "id": "p_1798000134905",
           "number": "7",
           "pos": "OH",
-          "name": "YLH"
+          "name": "YLH",
+          "positions": [
+            "OH",
+            "OP"
+          ]
         },
         {
           "id": "p_1798000140174",
           "number": "8",
           "pos": "OH",
-          "name": "CXJ"
+          "name": "CXJ",
+          "positions": [
+            "OH",
+            "OP"
+          ]
         },
         {
           "id": "p_1798000145736",
           "number": "9",
           "pos": "OH",
-          "name": "THL"
+          "name": "THL",
+          "positions": [
+            "OH",
+            "OP"
+          ]
         },
         {
           "id": "p_1798000155398",
           "number": "10",
           "pos": "MB",
-          "name": "YX"
+          "name": "YX",
+          "positions": [
+            "MB"
+          ]
         },
         {
           "id": "p_1798000162114",
           "number": "11",
           "pos": "OP",
-          "name": "NYS"
+          "name": "NYS",
+          "positions": [
+            "OP",
+            "OH",
+            "L"
+          ]
         },
         {
           "id": "p_1798000168873",
           "number": "12",
           "pos": "OH",
-          "name": "NTL"
+          "name": "NTL",
+          "positions": [
+            "OH",
+            "OP",
+            "L"
+          ]
         },
         {
           "id": "p_1798000173180",
           "number": "13",
           "pos": "MB",
-          "name": "KYL"
+          "name": "KYL",
+          "positions": [
+            "MB",
+            "OP",
+            "OH"
+          ]
         },
         {
           "id": "p_1798000179066",
           "number": "14",
           "pos": "L",
-          "name": "WST"
+          "name": "WST",
+          "positions": [
+            "L",
+            "SS",
+            "OH"
+          ]
+        }
+      ]
+    },
+    "roster_1798004468360": {
+      "id": "roster_1798004468360",
+      "name": "PD 26-27",
+      "list": [
+        {
+          "id": "p1",
+          "number": "1",
+          "pos": "S",
+          "positions": [
+            "S"
+          ],
+          "name": "Daniel"
+        },
+        {
+          "id": "p2",
+          "number": "2",
+          "pos": "S",
+          "positions": [
+            "S"
+          ],
+          "name": "Boston"
+        },
+        {
+          "id": "p3",
+          "number": "3",
+          "pos": "OH",
+          "positions": [
+            "OH"
+          ],
+          "name": "Philip"
+        },
+        {
+          "id": "p4",
+          "number": "4",
+          "pos": "MB",
+          "positions": [
+            "MB"
+          ],
+          "name": "Curtis"
+        },
+        {
+          "id": "p5",
+          "number": "5",
+          "pos": "S",
+          "positions": [
+            "S"
+          ],
+          "name": "Issac"
+        },
+        {
+          "id": "p6",
+          "number": "6",
+          "pos": "OH",
+          "positions": [
+            "OH",
+            "L"
+          ],
+          "name": "Hadrian"
+        },
+        {
+          "id": "p7",
+          "number": "7",
+          "pos": "L",
+          "positions": [
+            "L",
+            "OH"
+          ],
+          "name": "Aidan Cheung"
+        },
+        {
+          "id": "p8",
+          "number": "8",
+          "pos": "S",
+          "positions": [
+            "S"
+          ],
+          "name": "Aidan Yiu"
+        },
+        {
+          "id": "p9",
+          "number": "9",
+          "pos": "L",
+          "positions": [
+            "L",
+            "OH"
+          ],
+          "name": "Aidan Wan"
+        },
+        {
+          "id": "p10",
+          "number": "10",
+          "pos": "MB",
+          "positions": [
+            "MB"
+          ],
+          "name": "Duncan"
+        },
+        {
+          "id": "p11",
+          "number": "11",
+          "pos": "OH",
+          "positions": [
+            "OH"
+          ],
+          "name": "Kingson"
+        },
+        {
+          "id": "p12",
+          "number": "12",
+          "pos": "OH",
+          "positions": [
+            "OH"
+          ],
+          "name": "Cameron"
+        },
+        {
+          "id": "p13",
+          "number": "13",
+          "pos": "MB",
+          "positions": [
+            "MB"
+          ],
+          "name": "Hayden"
+        },
+        {
+          "id": "p14",
+          "number": "14",
+          "pos": "MB",
+          "positions": [
+            "MB"
+          ],
+          "name": "Leroy"
+        },
+        {
+          "id": "p_1798078592249",
+          "number": "15",
+          "pos": "MB",
+          "name": "Hui Ting",
+          "positions": [
+            "MB"
+          ]
         }
       ]
     }
