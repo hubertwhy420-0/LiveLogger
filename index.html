@@ -372,6 +372,101 @@
       border-color: #38bdf8 !important;
       transform: scale(1.03);
     }
+    .stack-drop-hover {
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.55) !important;
+      transform: scale(1.02);
+    }
+    .stack-wrap {
+      position: relative;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .stack-wrap.stack-depth-3 {
+      margin-bottom: 14px;
+    }
+    .stack-front-card {
+      position: relative;
+      z-index: 3;
+      background-color: #1e293b !important;
+      border: 1px solid rgba(148, 163, 184, 0.30);
+      border-radius: 1rem;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+      transition: background-color 180ms ease, border-color 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .stack-wrap:hover .stack-front-card {
+      background-color: #243247 !important;
+      border-color: rgba(148, 163, 184, 0.48);
+    }
+    .stack-peek-1 {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      top: 10px;
+      bottom: -6px;
+      border-radius: 1rem;
+      background-color: rgba(30, 41, 59, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      z-index: 2;
+      pointer-events: none;
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .stack-peek-2 {
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      top: 18px;
+      bottom: -12px;
+      border-radius: 1rem;
+      background-color: rgba(30, 41, 59, 0.46);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      z-index: 1;
+      pointer-events: none;
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .stack-wrap:hover .stack-peek-1 { transform: translateY(2px); }
+    .stack-wrap:hover .stack-peek-2 { transform: translateY(4px); }
+    @keyframes stackSlideOut {
+      0% {
+        opacity: 0;
+        transform: translateY(-20px) scale(0.96);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .stack-item-slide-out {
+      animation: stackSlideOut 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes stackExpandDown {
+      0% {
+        opacity: 0.75;
+        transform: translateY(-6px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .stack-expand-down {
+      animation: stackExpandDown 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    #stackDragGhost {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.04);
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1.5px solid #38bdf8;
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+      white-space: nowrap;
+    }
     #psDragGhost {
       position: fixed;
       z-index: 9999;
@@ -579,6 +674,182 @@
         transition-duration: 0.01ms !important;
       }
     }
+
+    /* =====================================================================
+       MotionFX v1 — Zero-Dependency Dark-Mode & iOS Safari Touch Ergonomics
+       ===================================================================== */
+    :root {
+      --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --motion-fast: 140ms;
+      --motion-med: 260ms;
+      --motion-slow: 420ms;
+      --rim-highlight: rgba(255, 255, 255, 0.12);
+    }
+
+    /* iOS Safari / PWA guardrails: zero gray tap flash + safe areas + scroll containment */
+    button, a, summary, [role="button"], .home-tile, .folder-item, .bench-chip, .setup-bubble, .stack-wrap {
+      -webkit-tap-highlight-color: transparent;
+    }
+    header {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    #toast {
+      bottom: calc(1rem + env(safe-area-inset-bottom, 0px)) !important;
+      right: calc(1rem + env(safe-area-inset-right, 0px)) !important;
+      overflow: hidden;
+      cursor: pointer;
+      touch-action: pan-y;
+    }
+    #preSetModal > div, #fullStatsModal > div, #mlHomeBench, #mlAwayBench, .stack-expand-down {
+      overscroll-behavior: contain;
+    }
+    #mlScoreHome, #mlScoreAway, #mlSetsHome, #mlSetsAway, .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Tactile active press detent (compositor-only) */
+    button:active:not(:disabled),
+    .home-tile:active,
+    .folder-item:active,
+    .stack-wrap:active .stack-front-card,
+    .bench-chip:active {
+      transform: scale(0.97) !important;
+      transition-duration: 90ms !important;
+      transition-timing-function: var(--ease-out-expo) !important;
+    }
+
+    /* Dark-surface subtle rim highlight (no harsh white glow bloom) */
+    .mfx-sheen-card {
+      position: relative;
+      overflow: hidden;
+    }
+    .mfx-sheen-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.09), transparent 65%);
+      transition: opacity var(--motion-med) var(--ease-out-expo);
+    }
+
+    /* Desktop-only hover & pointer-tracked radial sheen (prevents stuck iOS hover) */
+    @media (hover: hover) and (pointer: fine) {
+      .mfx-sheen-card:hover::after {
+        opacity: 1;
+      }
+      .mfx-sheen-card:hover {
+        box-shadow: inset 0 1px 0 var(--rim-highlight), 0 10px 24px -10px rgba(0, 0, 0, 0.55);
+      }
+    }
+
+    /* Sliding header tab indicator pill */
+    #headerTabs {
+      position: relative;
+      isolation: isolate;
+    }
+    #headerTabs > button {
+      position: relative;
+      z-index: 2;
+    }
+    .mfx-tab-indicator {
+      position: absolute;
+      z-index: 1;
+      top: 4px;
+      bottom: 4px;
+      left: 0;
+      border-radius: 0.5rem;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--rim-highlight);
+      pointer-events: none;
+      opacity: 0;
+      transition: transform var(--motion-med) var(--ease-spring), width var(--motion-med) var(--ease-spring), opacity var(--motion-fast) ease;
+      will-change: transform, width;
+    }
+
+    /* Toast shrink-timer bar */
+    .mfx-toast-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 2px;
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.9), rgba(129, 140, 248, 0.9));
+      transform-origin: left center;
+      transform: scaleX(0);
+      pointer-events: none;
+    }
+    @keyframes mfxToastDrain {
+      from { transform: scaleX(1); }
+      to   { transform: scaleX(0); }
+    }
+    .mfx-toast-bar.is-draining {
+      animation: mfxToastDrain 2000ms linear forwards;
+    }
+
+    /* Horizontal validation error shake */
+    @keyframes mfxShake {
+      0%, 100% { transform: translateX(0); }
+      20%      { transform: translateX(-6px); }
+      40%      { transform: translateX(5px); }
+      60%      { transform: translateX(-4px); }
+      80%      { transform: translateX(3px); }
+    }
+    .mfx-shake {
+      animation: mfxShake 320ms var(--ease-in-out) both;
+    }
+
+    /* Accordion grid-row transition utility */
+    .mfx-accordion {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows var(--motion-med) var(--ease-out-expo);
+    }
+    .mfx-accordion.is-open {
+      grid-template-rows: 1fr;
+    }
+    .mfx-accordion > .mfx-accordion-inner {
+      overflow: hidden;
+    }
+
+    /* Button state morph (idle -> spinner -> check) with zero layout shift */
+    @keyframes mfxSpin {
+      to { transform: rotate(360deg); }
+    }
+    .mfx-spin {
+      animation: mfxSpin 720ms linear infinite;
+    }
+    @keyframes mfxCheckDraw {
+      from { stroke-dashoffset: 24; }
+      to   { stroke-dashoffset: 0; }
+    }
+    .mfx-check-path {
+      stroke-dasharray: 24;
+      stroke-dashoffset: 24;
+      animation: mfxCheckDraw 280ms var(--ease-out-expo) forwards;
+    }
+
+    /* Respect reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      .mfx-sheen-card::after,
+      .mfx-tab-indicator,
+      .mfx-toast-bar,
+      .mfx-accordion {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+      .mfx-shake {
+        animation: none !important;
+      }
+      button:active:not(:disabled),
+      .home-tile:active,
+      .folder-item:active {
+        transform: none !important;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -619,12 +890,12 @@
           <i data-lucide="pen-tool" class="w-4 h-4"></i>
           <span>Matchboard</span>
         </button>
-        <button id="tabEditingBtn" class="hidden px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition items-center gap-1.5 text-amber-300 hover:text-white border border-amber-400/30 bg-amber-500/10 ml-1">
-          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+        <button id="tabEditingBtn" class="hidden px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition items-center gap-1.5 text-orange-300 hover:text-white border border-orange-400/30 bg-orange-500/10 ml-1">
+          <span class="w-2 h-2 rounded-full bg-orange-400 animate-pulse shrink-0"></span>
           <span class="truncate max-w-[140px]">Currently Editing</span>
         </button>
-        <button id="tabActiveMatchBtn" class="hidden px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition items-center gap-1.5 text-emerald-300 hover:text-white border border-emerald-400/30 bg-emerald-500/10 ml-1">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+        <button id="tabActiveMatchBtn" class="hidden px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition items-center gap-1.5 text-sky-300 hover:text-white border border-sky-400/30 bg-sky-500/10 ml-1">
+          <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse shrink-0"></span>
           <span id="tabActiveMatchLabel" class="truncate max-w-[130px]">Active Match</span>
         </button>
       </div>
@@ -755,12 +1026,6 @@
           <div class="flex flex-wrap items-center justify-center gap-1.5 pt-2 border-t border-slate-100" id="editorStateTabs"></div>
         </div>
 
-        <!-- Fault-Only Overlap Alert Popup (hidden unless an overlap fault is present) -->
-        <div id="overlapPopup" class="hidden anim-pop bg-rose-500/15 border border-rose-500/40 rounded-xl px-3.5 py-2 flex flex-wrap items-center gap-2 text-xs text-rose-200 shadow-sm">
-          <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-400 shrink-0"></i>
-          <div id="overlapDetails" class="flex flex-wrap items-center gap-1.5"></div>
-        </div>
-
         <!-- Editor Main Layout: [Serve Order] | [Court] (No folder window inside editor) -->
         <div class="flex flex-col lg:flex-row gap-3 sm:gap-4 items-stretch lg:items-start">
 
@@ -771,10 +1036,6 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2.5 flex-wrap">
                 <span id="editorCourtTitle" class="text-sm font-bold text-slate-900">S1 — Reception</span>
-                <span class="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-400/35 text-[11px] font-bold text-sky-300 flex items-center gap-1.5">
-                  <i data-lucide="compass" class="w-3.5 h-3.5"></i>
-                  <span>Position-Based</span>
-                </span>
               </div>
               <div class="flex items-center gap-4">
                 <button type="button" id="editorShowGuides" role="switch" aria-checked="true" class="ui-switch" data-accent="emerald">
@@ -798,6 +1059,12 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- Fault-Only Overlap Alert Popup (placed below editor so it never shifts the court) -->
+        <div id="overlapPopup" class="hidden anim-pop bg-rose-500/15 border border-rose-500/40 rounded-xl px-3.5 py-2 flex flex-wrap items-center gap-2 text-xs text-rose-200 shadow-sm">
+          <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-400 shrink-0"></i>
+          <div id="overlapDetails" class="flex flex-wrap items-center gap-1.5"></div>
         </div>
       </section>
       <!-- VIEW 3A: ROSTERS FOLDER LANDING PAGE -->
@@ -835,7 +1102,7 @@
             </button>
             <div>
               <h2 id="rosterEditTitle" class="text-base font-bold text-slate-900">Main Roster</h2>
-              <p class="text-[11px] text-slate-500 font-medium"><span id="rosterEditCount">14 players</span> · <span class="text-sky-400/90">Multi-select positions (first = default)</span></p>
+              <p class="text-[11px] text-slate-500 font-medium"><span id="rosterEditCount">14 players</span></p>
             </div>
           </div>
           <div class="flex items-center gap-2">
@@ -1009,7 +1276,6 @@
                       <span class="text-[9px] font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1">
                         <i data-lucide="user-x" class="w-3 h-3"></i>Individual Errors
                       </span>
-                      <span class="text-[9px] text-slate-500 font-semibold">Tap player</span>
                     </div>
                     <div id="mlIndvFaultGrid" class="grid grid-cols-2 gap-1"></div>
                   </div>
@@ -1019,7 +1285,6 @@
                       <span class="text-[9px] font-extrabold uppercase tracking-wider text-rose-300 flex items-center gap-1">
                         <i data-lucide="users" class="w-3 h-3"></i>Team Errors
                       </span>
-                      <span class="text-[9px] text-slate-500 font-semibold">Assign team</span>
                     </div>
                     <div id="mlTeamFaultGrid" class="flex flex-col gap-1"></div>
                   </div>
@@ -1116,6 +1381,9 @@
 
             <button type="button" id="mbUndoBtn" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center transition" title="Undo">
               <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" id="mbScreenshotBtn" class="p-2 rounded-xl bg-sky-600/25 hover:bg-sky-600/40 border border-sky-400/45 text-sky-200 flex items-center justify-center transition" title="Export Court PNG">
+              <i data-lucide="camera" class="w-3.5 h-3.5"></i>
             </button>
             <button type="button" id="mbClearInkBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold flex items-center gap-1 transition" title="Clear Drawings">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
@@ -1252,7 +1520,6 @@
       <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
         <div>
           <h2 class="text-base font-bold text-slate-900">Team Roster & Positions</h2>
-          <p class="text-[11px] text-slate-400 font-medium">S · OH · OP · MB · L · SS</p>
         </div>
         <button id="closeRosterBtn" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 transition">
           <i data-lucide="x" class="w-5 h-5"></i>
@@ -1335,7 +1602,6 @@
           </button>
           <h2 id="psModalTitle" class="text-base font-extrabold text-white">Set 1 Setup</h2>
         </div>
-        <span class="text-[11px] font-bold text-slate-400 hidden sm:inline">First 6 · Formations · Liberos</span>
       </div>
       <div class="p-4 sm:p-5 overflow-y-auto flex flex-col gap-4">
         <!-- First Serve -->
@@ -1363,7 +1629,7 @@
         <!-- Home Liberos (up to 2) + AUTO / Manual -->
         <div class="bg-slate-50 border border-slate-800 rounded-xl p-3 flex flex-col gap-2.5">
           <div class="flex items-center justify-between">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Home Liberos (Auto-swap off on MB serve)</span>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Home Liberos</span>
             <div class="flex items-center bg-slate-900 p-0.5 rounded-lg gap-0.5">
               <button type="button" id="psLibAutoBtn" class="px-2.5 py-1 rounded text-[11px] font-bold bg-amber-500 text-slate-950 transition">AUTO</button>
               <button type="button" id="psLibManualBtn" class="px-2.5 py-1 rounded text-[11px] font-bold text-slate-400 hover:text-white transition">Manual</button>
@@ -1380,7 +1646,7 @@
             </div>
           </div>
           <div class="flex flex-col gap-1 pt-2 border-t border-slate-800/80">
-            <span class="text-[10px] font-semibold text-slate-400">Libero Replaces (default: MB1 &amp; MB2)</span>
+            <span class="text-[10px] font-semibold text-slate-400">Libero Replaces</span>
             <div id="psLibTargetPicker" class="flex flex-wrap gap-1"></div>
           </div>
         </div>
@@ -1388,11 +1654,10 @@
         <!-- Home Starting 6 Court Drag & Drop -->
         <div class="bg-slate-50 border border-slate-800 rounded-xl p-3 flex flex-col gap-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Home First 6 (Drag or Tap to Place)</span><span id="psAutoRotBadge" class="px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-sky-300 text-[10px] font-extrabold">Auto: S1</span><div class="flex items-center gap-1">
+            <div class="flex items-center gap-2"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Home First 6</span><span id="psAutoRotBadge" class="px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-sky-300 text-[10px] font-extrabold">S1</span><div class="flex items-center gap-1">
               <button type="button" id="psRotateCCWBtn" class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[10px] font-bold flex items-center gap-0.5 transition" title="Rotate -1 (Counter-Clockwise)"><i data-lucide="rotate-ccw" class="w-3 h-3"></i><span>-1</span></button>
               <button type="button" id="psRotateCWBtn" class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[10px] font-bold flex items-center gap-0.5 transition" title="Rotate +1 (Clockwise)"><i data-lucide="rotate-cw" class="w-3 h-3"></i><span>+1</span></button>
             </div></div>
-            <span class="text-[10px] text-slate-400 font-medium">Tap a player to change position</span>
           </div>
           <!-- Half-Court 6-Zone Grid (Net on top) -->
           <div class="rounded-xl border border-sky-500/35 bg-slate-900/90 overflow-hidden shadow-inner">
@@ -2143,12 +2408,21 @@
         } catch (e) { /* ignore */ }
       }
 
-      // Any player whose token touches the net line (normalized y <= 0.145) is auto-designated as a blocker
+      // Exact geometric check: front-row token circle border touching the netline edge (no arbitrary threshold; back row excluded)
+      function isEditorTokenTouchingNet(rotId, slotId, norm) {
+        if (!norm) return false;
+        const zMap = ROTATION_ZONES[rotId] || {};
+        const isFrontRow = zMap[2] === slotId || zMap[3] === slotId || zMap[4] === slotId;
+        if (!isFrontRow) return false;
+        const TOKEN_R = 21;
+        const TOKEN_HALF_STROKE = 1.3;
+        const NET_HALF_EDGE = 4;
+        return (norm.y * ED_BOX.h) <= (TOKEN_R + TOKEN_HALF_STROKE + NET_HALF_EDGE);
+      }
       function getBlockers(rotId, phaseId) {
         const coords = state.formations[rotId]?.[phaseId];
         if (!coords) return [];
-        const NET_TOUCH_Y = 0.145;
-        return Object.keys(coords).filter(slotId => coords[slotId] && coords[slotId].y <= NET_TOUCH_Y);
+        return Object.keys(coords).filter(slotId => isEditorTokenTouchingNet(rotId, slotId, coords[slotId]));
       }
 
       // =====================================================================
@@ -2485,7 +2759,12 @@
           const norm = coords[slotId] || BASE_ZONE_COORDS[1];
           const pt = toSvg(norm, box);
           const pl = getDisplayPlayer(slotId, rotId, liberoOn);
-          const theme = pl.isLiberoSwap ? POS_COLORS.L : (POS_COLORS[pl.pos] || POS_COLORS.OH);
+          const baseTheme = pl.isLiberoSwap ? POS_COLORS.L : (POS_COLORS[pl.pos] || POS_COLORS.OH);
+          const theme = (mode === 'editor' && !pl.isLiberoSwap)
+            ? ((slotId === 'MB1' || slotId === 'OH1') ? { ...baseTheme, fill: '#0284c7' }
+              : (slotId === 'MB2' || slotId === 'OH2') ? { ...baseTheme, fill: '#e11d48' }
+              : baseTheme)
+            : baseTheme;
 
           if (!g) {
             g = createSvgEl('g', {
@@ -2505,12 +2784,7 @@
             zoneTag.appendChild(zt);
             g.appendChild(zoneTag);
 
-            const blkTag = createSvgEl('g', { class: 'token-blk-tag', transform: 'translate(-16, -16)', opacity: '0' });
-            blkTag.appendChild(createSvgEl('circle', { cx: 0, cy: 0, r: 9, fill: '#0891b2', stroke: '#ffffff', 'stroke-width': 1.5 }));
-            const bt = createSvgEl('text', { x: 0, y: 0.5, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#ffffff', 'font-size': 9, 'font-weight': '800' });
-            bt.textContent = 'B';
-            blkTag.appendChild(bt);
-            g.appendChild(blkTag);
+
 
             if (onTokenClick) {
               g.addEventListener('click', () => onTokenClick(slotId, pl));
@@ -2555,7 +2829,6 @@
           // Show Blocker designation badge & cyan ring
           const activePhase = mode === 'editor' ? state.editor.phase : state.live.phase;
           const isBlocker = getBlockers(rotId, activePhase).includes(slotId);
-          g.querySelector('.token-blk-tag').setAttribute('opacity', isBlocker ? '1' : '0');
           g.querySelector('.token-ring').setAttribute('stroke', isBlocker ? '#22d3ee' : (pl.isLiberoSwap ? '#fde68a' : '#ffffff'));
           g.querySelector('.token-ring').setAttribute('stroke-width', isBlocker ? '3.5' : '2.6');
 
@@ -2610,9 +2883,9 @@
           state.formations[state.editor.rotation][state.editor.phase][slotId] = norm;
           const snapped = toSvg(norm, box);
           el.style.transform = `translate(${snapped.x}px, ${snapped.y}px)`;
-          const isBlk = norm.y <= 0.145;
-          el.querySelector('.token-blk-tag').setAttribute('opacity', isBlk ? '1' : '0');
-          el.querySelector('.token-ring').setAttribute('stroke', isBlk ? '#22d3ee' : '#ffffff');
+          const isBlk = isEditorTokenTouchingNet(state.editor.rotation, slotId, norm);
+          const plCur = getDisplayPlayer(slotId, state.editor.rotation, state.editor.liberoOn);
+          el.querySelector('.token-ring').setAttribute('stroke', isBlk ? '#22d3ee' : (plCur.isLiberoSwap ? '#fde68a' : '#ffffff'));
           el.querySelector('.token-ring').setAttribute('stroke-width', isBlk ? '3.5' : '2.6');
           updateEditorGuidesAndReadouts();
         });
@@ -3230,8 +3503,8 @@
         grid.innerHTML = '';
         const list = Object.values(state.savedRosters);
         const canDelete = list.length > 1;
-
-        list.forEach((r, idx) => {
+        const rosMap = new Map(list.map(x => [x.id, x]));
+        const buildRosCard = (r, idx = 0) => {
           const isActive = r.id === state.activeRosterId;
           const count = Array.isArray(r.list) ? r.list.length : 14;
           const card = document.createElement('div');
@@ -3297,6 +3570,17 @@
               showToast(`Deleted "${r.name}"`);
             });
           }
+          return card;
+        };
+        const rosStacks = getStacks('rosters').filter(s => s.itemIds.some(id => rosMap.has(id)));
+        const rosStackedIds = new Set();
+        rosStacks.forEach(s => {
+          s.itemIds.forEach(id => rosStackedIds.add(id));
+          grid.appendChild(createStackCardEl('rosters', s, rosMap, renderRostersPage, (it) => buildRosCard(it, 0), 'indigo'));
+        });
+        list.filter(r => !rosStackedIds.has(r.id)).forEach((r, idx) => {
+          const card = buildRosCard(r, idx);
+          attachStackDrag(card, 'rosters', r.id, r.name, renderRostersPage);
           grid.appendChild(card);
         });
         if (window.lucide) lucide.createIcons();
@@ -3436,39 +3720,293 @@
         switchTab('editing');
       }
 
+      // =====================================================================
+      // UNIVERSAL DRAG-TO-STACK FOLDERS (Rosters, Rotations, Records)
+      // =====================================================================
+      const STACK_KEY = 'livelogger_stacks_v1';
+      function loadStacks() {
+        try {
+          const d = JSON.parse(localStorage.getItem(STACK_KEY) || '{}');
+          return {
+            rotations: Array.isArray(d.rotations) ? d.rotations : [],
+            rosters: Array.isArray(d.rosters) ? d.rosters : [],
+            records: Array.isArray(d.records) ? d.records : []
+          };
+        } catch {
+          return { rotations: [], rosters: [], records: [] };
+        }
+      }
+      const STACKS = loadStacks();
+      function saveStacks() {
+        try { localStorage.setItem(STACK_KEY, JSON.stringify(STACKS)); } catch {}
+      }
+      function getStacks(scope) {
+        if (!Array.isArray(STACKS[scope])) STACKS[scope] = [];
+        return STACKS[scope];
+      }
+      function stripItemFromAllStacks(scope, itemId) {
+        const arr = getStacks(scope);
+        for (let i = arr.length - 1; i >= 0; i--) {
+          const idx = arr[i].itemIds.indexOf(itemId);
+          if (idx >= 0) {
+            arr[i].itemIds.splice(idx, 1);
+            if (arr[i].itemIds.length === 0) arr.splice(i, 1);
+          }
+        }
+      }
+      function createStackFromTwo(scope, targetId, draggedId) {
+        if (!targetId || !draggedId || targetId === draggedId) return null;
+        stripItemFromAllStacks(scope, targetId);
+        stripItemFromAllStacks(scope, draggedId);
+        const arr = getStacks(scope);
+        const s = {
+          id: `stk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          name: `Folder ${arr.length + 1}`,
+          itemIds: [targetId, draggedId]
+        };
+        arr.unshift(s);
+        saveStacks();
+        return s;
+      }
+      function addItemToStack(scope, stackId, itemId) {
+        const arr = getStacks(scope);
+        const target = arr.find(x => x.id === stackId);
+        if (!target || target.itemIds.includes(itemId)) return;
+        stripItemFromAllStacks(scope, itemId);
+        const refreshed = arr.find(x => x.id === stackId);
+        if (refreshed && !refreshed.itemIds.includes(itemId)) {
+          refreshed.itemIds.push(itemId);
+          saveStacks();
+        }
+      }
+      function removeItemFromStack(scope, stackId, itemId) {
+        const arr = getStacks(scope);
+        const idx = arr.findIndex(x => x.id === stackId);
+        if (idx === -1) return;
+        arr[idx].itemIds = arr[idx].itemIds.filter(id => id !== itemId);
+        if (arr[idx].itemIds.length === 0) arr.splice(idx, 1);
+        saveStacks();
+      }
+      function dissolveStack(scope, stackId) {
+        const arr = getStacks(scope);
+        const idx = arr.findIndex(x => x.id === stackId);
+        if (idx >= 0) { arr.splice(idx, 1); saveStacks(); }
+      }
+
+      const expandedStacks = new Set(); // stack IDs currently expanded inline
+      let activeStackModal = null; // kept null (no modal popup; inline only)
+      function renderStackModal() {}
+
+      function attachStackDrag(el, scope, itemId, label, refreshFn, opts = {}) {
+        el.dataset.stackItem = itemId;
+        el.dataset.stackScope = scope;
+        el.addEventListener('pointerdown', (e) => {
+          if (e.button && e.button !== 0) return;
+          if (e.target.closest('button, input')) return;
+          const startX = e.clientX, startY = e.clientY;
+          let dragging = false;
+          let ghost = null;
+          let hovered = null;
+
+          const clearHover = () => {
+            if (hovered) hovered.classList.remove('stack-drop-hover');
+            hovered = null;
+          };
+          const onMove = (ev) => {
+            if (!dragging && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 10) {
+              dragging = true;
+              ghost = document.createElement('div');
+              ghost.id = 'stackDragGhost';
+              ghost.textContent = label;
+              document.body.appendChild(ghost);
+              el.style.opacity = '0.45';
+            }
+            if (!dragging || !ghost) return;
+            ghost.style.left = `${ev.clientX}px`;
+            ghost.style.top = `${ev.clientY}px`;
+            ghost.style.visibility = 'hidden';
+            const under = document.elementFromPoint(ev.clientX, ev.clientY);
+            ghost.style.visibility = 'visible';
+            const targetStack = under?.closest(`[data-stack-id][data-stack-scope="${scope}"]`);
+            const targetItem = under?.closest(`[data-stack-item][data-stack-scope="${scope}"]`);
+            const nextHover =
+              (targetStack && targetStack.dataset.stackId !== opts.fromStackId ? targetStack : null) ||
+              (targetItem && targetItem !== el && targetItem.dataset.stackItem !== itemId ? targetItem : null);
+            if (nextHover !== hovered) {
+              clearHover();
+              if (nextHover) { nextHover.classList.add('stack-drop-hover'); hovered = nextHover; }
+            }
+          };
+          const onUp = (ev) => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
+            el.style.opacity = '';
+            if (ghost) ghost.remove();
+            clearHover();
+            if (!dragging) return;
+            const blockClick = (ce) => { ce.stopPropagation(); ce.preventDefault(); };
+            el.addEventListener('click', blockClick, { capture: true, once: true });
+            setTimeout(() => el.removeEventListener('click', blockClick, { capture: true }), 80);
+
+            const under = document.elementFromPoint(ev.clientX, ev.clientY);
+            // Dragging an item out of its inline expanded stack container removes it from the stack!
+            if (opts.fromStackId) {
+              const ownBox = document.querySelector(`[data-stack-expanded="${opts.fromStackId}"]`);
+              const r = ownBox?.getBoundingClientRect();
+              const outside = !r || ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+              const targetStack = under?.closest(`[data-stack-id][data-stack-scope="${scope}"]`);
+              if (targetStack && targetStack.dataset.stackId !== opts.fromStackId) {
+                addItemToStack(scope, targetStack.dataset.stackId, itemId);
+                refreshFn();
+                return;
+              }
+              if (outside) {
+                removeItemFromStack(scope, opts.fromStackId, itemId);
+                refreshFn();
+                return;
+              }
+              return;
+            }
+            const targetStack = under?.closest(`[data-stack-id][data-stack-scope="${scope}"]`);
+            if (targetStack) {
+              addItemToStack(scope, targetStack.dataset.stackId, itemId);
+              refreshFn();
+              return;
+            }
+            const targetItem = under?.closest(`[data-stack-item][data-stack-scope="${scope}"]`);
+            if (targetItem && targetItem.dataset.stackItem !== itemId) {
+              const created = createStackFromTwo(scope, targetItem.dataset.stackItem, itemId);
+              if (created) {
+                refreshFn();
+              }
+            }
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+          window.addEventListener('pointercancel', onUp);
+        });
+      }
+
+      function createStackCardEl(scope, stack, itemMap, refreshFn, buildItemCard, accentCls = 'sky') {
+        const validIds = stack.itemIds.filter(id => itemMap.has(id));
+        const isOpen = expandedStacks.has(stack.id);
+        const preview = validIds.slice(0, 3).map(id => itemMap.get(id)?.name || '').filter(Boolean).join(', ');
+
+        if (!isOpen) {
+          const wrap = document.createElement('div');
+          wrap.dataset.stackId = stack.id;
+          wrap.dataset.stackScope = scope;
+          wrap.className = `stack-wrap ${validIds.length >= 3 ? 'stack-depth-3' : ''}`;
+          wrap.innerHTML = `
+            ${validIds.length >= 3 ? '<div class="stack-peek-2"></div>' : ''}
+            <div class="stack-peek-1"></div>
+            <div class="stack-front-card px-4 py-3.5 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3.5 min-w-0">
+                <div class="w-11 h-11 rounded-xl bg-${accentCls}-500/20 border border-${accentCls}-400/35 text-${accentCls}-300 flex items-center justify-center shrink-0">
+                  <i data-lucide="layers" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0 flex flex-col gap-0.5">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-sm font-bold text-white truncate">${stack.name}</span>
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-${accentCls}-500/20 text-${accentCls}-300 border border-${accentCls}-400/30 shrink-0 leading-none">${validIds.length}</span>
+                  </div>
+                  <span class="text-[11px] text-slate-400 truncate">${preview || 'Empty folder'}</span>
+                </div>
+              </div>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 shrink-0"></i>
+            </div>
+          `;
+          wrap.addEventListener('click', () => {
+            expandedStacks.add(stack.id);
+            refreshFn();
+          });
+          return wrap;
+        }
+
+        // Expanded inline directly inside the original UI list/grid
+        const box = document.createElement('div');
+        box.dataset.stackId = stack.id;
+        box.dataset.stackScope = scope;
+        box.dataset.stackExpanded = stack.id;
+        box.className = `col-span-full stack-expand-down rounded-2xl border border-${accentCls}-400/45 bg-slate-900/80 p-3 flex flex-col gap-2.5 shadow-lg`;
+
+        const hdr = document.createElement('div');
+        hdr.className = 'flex items-center justify-between gap-2 px-1 cursor-pointer';
+        hdr.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <div class="w-8 h-8 rounded-lg bg-${accentCls}-500/20 border border-${accentCls}-400/35 text-${accentCls}-300 flex items-center justify-center shrink-0">
+              <i data-lucide="folder-open" class="w-4 h-4"></i>
+            </div>
+            <input type="text" value="${stack.name.replace(/"/g, '&quot;')}" class="stack-inline-name bg-transparent border-b border-transparent focus:border-sky-400 text-sm font-bold text-white outline-none min-w-0 flex-1 max-w-[240px]" />
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-${accentCls}-500/20 text-${accentCls}-300 border border-${accentCls}-400/30 shrink-0 leading-none">${validIds.length}</span>
+          </div>
+          <i data-lucide="chevron-up" class="w-4 h-4 text-slate-400 shrink-0"></i>
+        `;
+        const nameInp = hdr.querySelector('.stack-inline-name');
+        nameInp.addEventListener('click', (e) => e.stopPropagation());
+        nameInp.addEventListener('change', () => {
+          stack.name = nameInp.value.trim() || 'Folder';
+          saveStacks();
+        });
+        hdr.addEventListener('click', () => {
+          expandedStacks.delete(stack.id);
+          refreshFn();
+        });
+        box.appendChild(hdr);
+
+        const inner = document.createElement('div');
+        inner.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5';
+        validIds.forEach((id, idx) => {
+          const item = itemMap.get(id);
+          if (!item) return;
+          const card = buildItemCard(item, true);
+          card.classList.add('stack-item-slide-out');
+          card.style.animationDelay = `${Math.min(idx * 45, 225)}ms`;
+          attachStackDrag(card, scope, id, item.name || item.title || 'Item', refreshFn, { fromStackId: stack.id });
+          inner.appendChild(card);
+        });
+        box.appendChild(inner);
+        return box;
+      }
+
       function renderFormationList() {
         const wrap = document.getElementById('editorFormationList');
         if (!wrap) return;
         wrap.innerHTML = '';
         const list = Object.values(state.formationSets);
         const canDelete = list.length > 1;
-        list.forEach((f, idx) => {
+        const rotMap = new Map(list.map(x => [x.id, x]));
+        const buildRotCard = (f, idx = 0) => {
           const isEditingThis = state.editingOpen && f.id === state.activeFormationId;
           const card = document.createElement('div');
           card.style.animationDelay = `${Math.min(idx * 40, 240)}ms`;
           card.className = `folder-item stagger-in group rounded-2xl border px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer ${
             isEditingThis
-              ? 'bg-amber-500/12 border-amber-400/55 shadow-md ring-1 ring-amber-400/20'
-              : 'bg-white border-slate-200 hover:border-amber-400/45 hover:bg-slate-100'
+              ? 'bg-orange-500/12 border-orange-400/55 shadow-md ring-1 ring-orange-400/20'
+              : 'bg-white border-slate-200 hover:border-orange-400/45 hover:bg-slate-100'
           }`;
           card.innerHTML = `
             <div class="flex items-center gap-3.5 min-w-0">
               <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition ${
                 isEditingThis
-                  ? 'bg-amber-500/25 text-amber-300'
-                  : 'bg-amber-500/12 text-amber-400 group-hover:bg-amber-500/20'
+                  ? 'bg-orange-500/25 text-orange-300'
+                  : 'bg-orange-500/12 text-orange-400 group-hover:bg-orange-500/20'
               }">
                 <i data-lucide="${isEditingThis ? 'folder-open' : 'folder'}" class="w-5 h-5"></i>
               </div>
               <div class="min-w-0 flex flex-col gap-0.5">
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="text-sm font-bold text-slate-900 truncate">${f.name}</span>
-                  ${isEditingThis ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30 shrink-0 leading-none">Editing</span>' : ''}
+                  ${isEditingThis ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-orange-500/20 text-orange-300 border border-orange-400/30 shrink-0 leading-none">Editing</span>' : ''}
                 </div>
                 <span class="text-[11px] text-slate-500 font-medium">S1–S6 · 7 states</span>
               </div>
             </div>
             <div class="flex items-center gap-1 shrink-0">
+              <button type="button" class="folder-dup-btn p-2 rounded-lg text-slate-400 hover:text-sky-300 hover:bg-sky-500/20 transition" title="Duplicate">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              </button>
               <button type="button" class="folder-rename-btn p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-200 transition" title="Rename">
                 <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
               </button>
@@ -3476,8 +4014,25 @@
             </div>
           `;
           card.addEventListener('click', (e) => {
-            if (e.target.closest('.folder-rename-btn') || e.target.closest('.folder-delete-btn')) return;
+            if (e.target.closest('.folder-dup-btn') || e.target.closest('.folder-rename-btn') || e.target.closest('.folder-delete-btn')) return;
             openFormationInEditor(f.id);
+          });
+          card.querySelector('.folder-dup-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const existingNames = new Set(Object.values(state.formationSets).map(x => x.name));
+            let copyName = `${f.name} (Copy)`;
+            let n = 2;
+            while (existingNames.has(copyName)) { copyName = `${f.name} (Copy ${n++})`; }
+            const newId = `form_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            state.formationSets[newId] = {
+              id: newId,
+              name: copyName,
+              formations: JSON.parse(JSON.stringify(f.formations || buildAllDefaultFormations())),
+              blockers: JSON.parse(JSON.stringify(f.blockers || buildAllDefaultBlockers()))
+            };
+            savePersistent();
+            renderFormationList();
+            showToast(`Duplicated "${copyName}"`);
           });
           card.querySelector('.folder-rename-btn').addEventListener('click', (e) => {
             e.stopPropagation();
@@ -3505,6 +4060,17 @@
               showToast(`Deleted "${f.name}"`);
             });
           }
+          return card;
+        };
+        const rotStacks = getStacks('rotations').filter(s => s.itemIds.some(id => rotMap.has(id)));
+        const rotStackedIds = new Set();
+        rotStacks.forEach(s => {
+          s.itemIds.forEach(id => rotStackedIds.add(id));
+          wrap.appendChild(createStackCardEl('rotations', s, rotMap, renderFormationList, (it) => buildRotCard(it, 0), 'orange'));
+        });
+        list.filter(f => !rotStackedIds.has(f.id)).forEach((f, idx) => {
+          const card = buildRotCard(f, idx);
+          attachStackDrag(card, 'rotations', f.id, f.name, renderFormationList);
           wrap.appendChild(card);
         });
         if (window.lucide) lucide.createIcons();
@@ -3802,10 +4368,10 @@
         }
 
         document.getElementById('tabEditorBtn').className = `px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 ${
-          isFolders ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-300 hover:text-white'
+          isFolders ? 'bg-orange-600 text-white shadow-sm' : 'text-slate-300 hover:text-white'
         }`;
         document.getElementById('tabRostersBtn').className = `px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 ${
-          (isRosters || isRosterEdit) ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-300 hover:text-white'
+          (isRosters || isRosterEdit) ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-300 hover:text-white'
         }`;
         const recTab = document.getElementById('tabRecordsBtn');
         if (recTab) {
@@ -3823,16 +4389,16 @@
         if (edTab) {
           edTab.className = `${state.editingOpen ? 'flex' : 'hidden'} px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition items-center gap-1.5 ml-1 ${
             isEditing
-              ? 'bg-amber-500 text-slate-950 shadow-sm font-bold'
-              : 'text-amber-300 hover:text-white border border-amber-400/30 bg-amber-500/10'
+              ? 'bg-orange-600 text-white shadow-sm font-bold'
+              : 'text-orange-300 hover:text-white border border-orange-400/30 bg-orange-500/10'
           }`;
         }
         const amTab = document.getElementById('tabActiveMatchBtn');
         if (amTab) {
           amTab.className = `${ML.isActive ? 'flex' : 'hidden'} px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition items-center gap-1.5 ml-1 ${
             isMatch
-              ? 'bg-emerald-500 text-slate-950 shadow-sm font-bold'
-              : 'text-emerald-300 hover:text-white border border-emerald-400/30 bg-emerald-500/10'
+              ? 'bg-sky-600 text-white shadow-sm font-bold'
+              : 'text-sky-300 hover:text-white border border-sky-400/30 bg-sky-500/10'
           }`;
           const lbl = document.getElementById('tabActiveMatchLabel');
           if (lbl) lbl.textContent = ML.name ? `${ML.name}` : 'Active Match';
@@ -4637,7 +5203,7 @@
             psState.selectedTrayId = null;
             ML.homeRot = detectStartingRotationFromLineup(ML.homeLineup);
             const rotBadge = document.getElementById('psAutoRotBadge');
-            if (rotBadge) rotBadge.textContent = `Auto: ${ML.homeRot}`;
+            if (rotBadge) rotBadge.textContent = `${ML.homeRot}`;
             renderPS();
             renderMatchCourt();
           };
@@ -4681,7 +5247,7 @@
                   }
                   ML.homeRot = detectStartingRotationFromLineup(ML.homeLineup);
                   const rotBadge = document.getElementById('psAutoRotBadge');
-                  if (rotBadge) rotBadge.textContent = `Auto: ${ML.homeRot}`;
+                  if (rotBadge) rotBadge.textContent = `${ML.homeRot}`;
                   renderPS();
                   renderMatchCourt();
                 });
@@ -4783,7 +5349,16 @@
               if (psState.selectedTrayId) assignToSlot(slotIdx, psState.selectedTrayId);
             });
 
+            const zoneNum = slotIdx + 1;
+            const curRot = ML.homeRot || 'S1';
+            const roleLbl = (ROTATION_ZONES[curRot] && ROTATION_ZONES[curRot][zoneNum]) || SLOT_KEYS[slotIdx];
+
             if (cur) {
+              const hdr = document.createElement('div');
+              hdr.className = 'w-full flex items-center justify-between text-[9px] font-extrabold leading-none pointer-events-none select-none';
+              hdr.innerHTML = `<span class="text-slate-400">${zoneNum}</span><span class="text-sky-400">${roleLbl}</span>`;
+              box.appendChild(hdr);
+
               const bubble = document.createElement('div');
               bubble.dataset.pid = cur.id;
               bubble.className = `setup-bubble rounded-full border-2 flex flex-col items-center justify-center leading-none shadow-md ${
@@ -4798,10 +5373,10 @@
               nm.textContent = cur.name || '';
               box.appendChild(nm);
             } else {
-              const emptyLbl = document.createElement('span');
-              emptyLbl.className = 'text-[10px] font-semibold text-slate-500 my-auto';
-              emptyLbl.textContent = 'Drop player';
-              box.appendChild(emptyLbl);
+              const zWrap = document.createElement('div');
+              zWrap.className = 'flex flex-col items-center justify-center gap-0.5 my-auto select-none pointer-events-none';
+              zWrap.innerHTML = `<span class="text-base font-extrabold text-slate-400 leading-none">${zoneNum}</span><span class="text-[10px] font-bold text-sky-400 leading-none">${roleLbl}</span>`;
+              box.appendChild(zWrap);
             }
             lg.appendChild(box);
           });
@@ -4840,7 +5415,7 @@
           ML.homeRot = detectStartingRotationFromLineup(ML.homeLineup);
           ML.awayRot = detectStartingRotationFromLineup(ML.awayLineup);
           const rotBadge = document.getElementById('psAutoRotBadge');
-          if (rotBadge) rotBadge.textContent = `Auto: ${ML.homeRot}`;
+          if (rotBadge) rotBadge.textContent = `${ML.homeRot}`;
           ML.disabledBlockers = { home: new Set(), away: new Set() };
           startNextRally();
           renderMatchCourt();
@@ -4871,9 +5446,10 @@
             const z6 = ML.homeLineup[5];
             ML.homeLineup = [z6, ML.homeLineup[0], ML.homeLineup[1], ML.homeLineup[2], ML.homeLineup[3], ML.homeLineup[4]];
           }
-          ML.homeRot = detectStartingRotationFromLineup(ML.homeLineup);
+          const curRotIdx = Math.max(0, ROTATION_SEQUENCE.indexOf(ML.homeRot || 'S1'));
+          ML.homeRot = ROTATION_SEQUENCE[(curRotIdx + dir + 6) % 6];
           const rotBadge = document.getElementById('psAutoRotBadge');
-          if (rotBadge) rotBadge.textContent = `Auto: ${ML.homeRot}`;
+          if (rotBadge) rotBadge.textContent = `${ML.homeRot}`;
           renderPS();
 
           // LAST -> INVERT -> PLAY: glide each player bubble from its old box to its new box!
@@ -5050,8 +5626,10 @@
             sy = side === 'home' ? (MC.home.y + MC.home.h + 26) : (MC.away.y - 26);
           }
 
-          // Auto blocker if touching net line (normalized y <= 0.145) and not temporarily disabled
-          const isNetBlocker = !isServerReady && nc.y <= 0.145 && !ML.disabledBlockers[side].has(displayPlayer.id);
+          // Auto blocker only for front-row players (Z2/Z3/Z4) whose circle border touches the net line edge
+          const isFrontRow = zone === 2 || zone === 3 || zone === 4;
+          const touchingNetEdge = Math.abs(sy - MC.netY) <= (20 + 1.1 + 4);
+          const isNetBlocker = !isServerReady && isFrontRow && touchingNetEdge && !ML.disabledBlockers[side].has(displayPlayer.id);
           return { side, slotIdx, slotKey, zone, basePlayer: p, player: displayPlayer, isLiberoOn, sx, sy, isNetBlocker, isServerReady };
         }).filter(Boolean);
       }
@@ -6357,12 +6935,7 @@
               });
               g.appendChild(tName);
 
-              const bt = createSvgEl('g', { class: 'mt-blk-badge', transform: 'translate(-15,-15)', style: 'display:none;' });
-              bt.appendChild(createSvgEl('circle', { cx: 0, cy: 0, r: 8, fill: '#0891b2', stroke: '#fff', 'stroke-width': 1.2 }));
-              const bx = createSvgEl('text', { x: 0, y: 0.5, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#fff', 'font-size': 8.5, 'font-weight': '800' });
-              bx.textContent = 'B';
-              bt.appendChild(bx);
-              g.appendChild(bt);
+
 
               // Clicking a player: fault attribution OR bench substitution OR toggle blocker designation!
               g.addEventListener('click', () => {
@@ -6552,8 +7125,6 @@
             if (tPos) tPos.textContent = cp.player.pos || '';
             const tName = g.querySelector('.mt-name');
             if (tName) tName.textContent = (cp.player.name || '').slice(0, 12);
-            const bt = g.querySelector('.mt-blk-badge');
-            if (bt) bt.style.display = cp.isNetBlocker ? '' : 'none';
 
             // Apply target position via CSS transform so state transitions glide smoothly
             g.style.transform = `translate(${cp.sx}px, ${cp.sy}px)`;
@@ -7363,7 +7934,7 @@
           return `<div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-1.5">
             <div class="flex items-center justify-between">
               <span class="flex items-center gap-1.5">
-                <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${item.isLib ? 'bg-amber-500/20 text-amber-300 border border-amber-400/30' : 'bg-rose-500/20 text-rose-300 border border-rose-400/30'}">${item.label}</span>
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${item.isLib ? 'bg-orange-500/20 text-orange-300 border border-orange-400/30' : 'bg-rose-500/20 text-rose-300 border border-rose-400/30'}">${item.label}</span>
                 <span class="text-xs font-extrabold text-white">#${item.player.number}</span>
               </span>
               <span class="text-base font-extrabold text-white tabular-nums">${posPct}</span>
@@ -7605,13 +8176,17 @@
           list.innerHTML = `<div class="col-span-full bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-400">No saved matches yet</div>`;
           return;
         }
-        list.innerHTML = recs.map(r => {
+        list.innerHTML = '';
+        const recMap = new Map(recs.map(x => [x.id, x]));
+        const buildRecCard = (r) => {
           const isLive = (r.status || '').startsWith('Live');
-          return `<div class="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm">
+          const el = document.createElement('div');
+          el.className = 'bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm cursor-grab active:cursor-grabbing';
+          el.innerHTML = `
             <div class="min-w-0">
               <div class="flex items-center gap-2">
                 <span class="text-sm font-extrabold text-white truncate">${r.name}</span>
-                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${isLive ? 'bg-amber-500/20 text-amber-300 border border-amber-400/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}">${r.status || 'Final'}</span>
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${isLive ? 'bg-orange-500/20 text-orange-300 border border-orange-400/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}">${r.status || 'Final'}</span>
               </div>
               <div class="text-[11px] text-slate-400 mt-0.5">${r.date} · ${(r.setScores || []).join(', ') || 'No sets'}</div>
             </div>
@@ -7621,16 +8196,30 @@
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               </button>
             </div>
-          </div>`;
-        }).join('');
-        list.querySelectorAll('[data-del-rec]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const next = loadRecords().filter(x => x.id !== btn.dataset.delRec);
+          `;
+          el.querySelector('[data-del-rec]')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const next = loadRecords().filter(x => x.id !== r.id);
             saveRecords(next);
+            stripItemFromAllStacks('records', r.id);
+            saveStacks();
+            if (activeStackModal?.scope === 'records') renderStackModal();
             renderRecordsPage();
             const cfg = loadGhCfg();
             if (cfg.autoSync && isGhReady(cfg)) ghPushRecords(true);
           });
+          return el;
+        };
+        const recStacks = getStacks('records').filter(s => s.itemIds.some(id => recMap.has(id)));
+        const recStackedIds = new Set();
+        recStacks.forEach(s => {
+          s.itemIds.forEach(id => recStackedIds.add(id));
+          list.appendChild(createStackCardEl('records', s, recMap, renderRecordsPage, (it) => buildRecCard(it), 'emerald'));
+        });
+        recs.filter(r => !recStackedIds.has(r.id)).forEach(r => {
+          const card = buildRecCard(r);
+          attachStackDrag(card, 'records', r.id, r.name, renderRecordsPage);
+          list.appendChild(card);
         });
         if (window.lucide) lucide.createIcons();
       }
@@ -8376,6 +8965,59 @@
             renderControls();
           });
         });
+        document.getElementById('mbScreenshotBtn')?.addEventListener('click', () => {
+          const svg = document.getElementById('matchboardSvg');
+          if (!svg) return;
+          const clone = svg.cloneNode(true);
+          const W = 960, H = 1720;
+          clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+          clone.setAttribute('width', String(W));
+          clone.setAttribute('height', String(H));
+          // Solid dark slate background behind everything so exported PNG matches court view cleanly
+          const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          bgRect.setAttribute('x', '0'); bgRect.setAttribute('y', '0');
+          bgRect.setAttribute('width', '480'); bgRect.setAttribute('height', '860');
+          bgRect.setAttribute('fill', '#0f172a');
+          clone.insertBefore(bgRect, clone.firstChild);
+          // Hide HOME and AWAY text labels in exported PNG
+          clone.querySelectorAll('text').forEach(t => {
+            const txt = (t.textContent || '').trim().toUpperCase();
+            if (txt === 'HOME' || txt === 'AWAY') t.remove();
+          });
+
+          const xml = new XMLSerializer().serializeToString(clone);
+          const svgBlob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(svgBlob);
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = W;
+            canvas.height = H;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, W, H);
+            ctx.drawImage(img, 0, 0, W, H);
+            URL.revokeObjectURL(url);
+            canvas.toBlob((pngBlob) => {
+              if (!pngBlob) { showToast('Screenshot failed'); return; }
+              const dl = URL.createObjectURL(pngBlob);
+              const a = document.createElement('a');
+              a.href = dl;
+              a.download = `livelogger_matchboard_${mb.homeRot}_${mb.awayRot}.png`;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              setTimeout(() => URL.revokeObjectURL(dl), 1000);
+              showToast('Exported Matchboard PNG!');
+            }, 'image/png');
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            showToast('Could not render Matchboard PNG');
+          };
+          img.src = url;
+        });
+
         document.getElementById('mbUndoBtn')?.addEventListener('click', () => {
           if (!mb.undoStack.length) return;
           const prev = JSON.parse(mb.undoStack.pop());
@@ -8398,6 +9040,204 @@
         });
       })();
 
+    })();
+  </script>
+  <script>
+    /* =====================================================================
+       MotionFX v1 — Self-contained UI motion helpers (window.MotionFX)
+       ===================================================================== */
+    window.MotionFX = (() => {
+      const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const canHover = () => window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+      const cleanups = [];
+
+      // 1. Desktop-only pointer-tracked radial sheen (--mx, --my)
+      function initDesktopSheen() {
+        if (!canHover() || reduced()) return;
+        const selector = '.home-tile, .stack-front-card, #editorFormationList > div, #rostersGrid > div, #recordsList > div';
+        let rafId = null;
+        let activeEl = null;
+        let lastEvent = null;
+
+        const onMove = (e) => {
+          const target = e.target.closest(selector);
+          if (!target) return;
+          if (!target.classList.contains('mfx-sheen-card')) {
+            target.classList.add('mfx-sheen-card');
+          }
+          activeEl = target;
+          lastEvent = e;
+          if (rafId) return;
+          rafId = requestAnimationFrame(() => {
+            rafId = null;
+            if (!activeEl || !lastEvent) return;
+            const r = activeEl.getBoundingClientRect();
+            activeEl.style.setProperty('--mx', `${(lastEvent.clientX - r.left).toFixed(1)}px`);
+            activeEl.style.setProperty('--my', `${(lastEvent.clientY - r.top).toFixed(1)}px`);
+          });
+        };
+        document.addEventListener('pointermove', onMove, { passive: true });
+        cleanups.push(() => {
+          document.removeEventListener('pointermove', onMove);
+          if (rafId) cancelAnimationFrame(rafId);
+        });
+      }
+
+      // 2. Sliding active indicator pill inside #headerTabs
+      function initTabIndicator() {
+        const tabs = document.getElementById('headerTabs');
+        if (!tabs) return;
+        const ind = document.createElement('div');
+        ind.className = 'mfx-tab-indicator';
+        tabs.insertBefore(ind, tabs.firstChild);
+
+        const sync = () => {
+          const btns = [...tabs.querySelectorAll(':scope > button')].filter(b => !b.classList.contains('hidden'));
+          const active = btns.find(b => /bg-(orange|indigo|emerald|rose|sky)-600/.test(b.className));
+          if (!active) { ind.style.opacity = '0'; return; }
+          ind.style.width = `${active.offsetWidth}px`;
+          ind.style.transform = `translateX(${active.offsetLeft}px)`;
+          ind.style.opacity = '1';
+        };
+        const obs = new MutationObserver(() => requestAnimationFrame(sync));
+        obs.observe(tabs, { subtree: true, attributes: true, attributeFilter: ['class'] });
+        window.addEventListener('resize', sync, { passive: true });
+        sync();
+        cleanups.push(() => {
+          obs.disconnect();
+          window.removeEventListener('resize', sync);
+          ind.remove();
+        });
+      }
+
+      // 3. Toast shrink-timer bar + tap/swipe-to-dismiss
+      function initToastUpgrade() {
+        const toast = document.getElementById('toast');
+        if (!toast) return;
+        let bar = toast.querySelector('.mfx-toast-bar');
+        if (!bar) {
+          bar = document.createElement('div');
+          bar.className = 'mfx-toast-bar';
+          toast.appendChild(bar);
+        }
+        const dismiss = () => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          toast.classList.remove('opacity-100', 'translate-y-0');
+          bar.classList.remove('is-draining');
+        };
+        const obs = new MutationObserver(() => {
+          if (toast.classList.contains('opacity-100')) {
+            toast.style.pointerEvents = 'auto';
+            bar.classList.remove('is-draining');
+            void bar.offsetWidth;
+            bar.classList.add('is-draining');
+          } else {
+            toast.style.pointerEvents = 'none';
+            bar.classList.remove('is-draining');
+          }
+        });
+        obs.observe(toast, { attributes: true, attributeFilter: ['class'] });
+        toast.addEventListener('click', dismiss);
+
+        let touchY = null;
+        const onTS = (e) => { touchY = e.touches?.[0]?.clientY ?? null; };
+        const onTM = (e) => {
+          if (touchY == null) return;
+          const dy = (e.touches?.[0]?.clientY ?? touchY) - touchY;
+          if (dy > 26) { touchY = null; dismiss(); }
+        };
+        toast.addEventListener('touchstart', onTS, { passive: true });
+        toast.addEventListener('touchmove', onTM, { passive: true });
+
+        cleanups.push(() => {
+          obs.disconnect();
+          toast.removeEventListener('click', dismiss);
+          toast.removeEventListener('touchstart', onTS);
+          toast.removeEventListener('touchmove', onTM);
+        });
+      }
+
+      // 4. Smooth rAF numeric roll-up for live counters/scores
+      function animateNumber(el, fromVal, toVal, duration = 260) {
+        if (!el || reduced() || Number.isNaN(fromVal) || Number.isNaN(toVal) || fromVal === toVal) return;
+        const start = performance.now();
+        const step = (now) => {
+          const t = Math.min(1, (now - start) / duration);
+          const eased = 1 - Math.pow(1 - t, 3);
+          el.textContent = String(Math.round(fromVal + (toVal - fromVal) * eased));
+          if (t < 1) requestAnimationFrame(step);
+          else el.textContent = String(toVal);
+        };
+        requestAnimationFrame(step);
+      }
+
+      // 5. Validation shake helper
+      function shake(el) {
+        if (!el || reduced()) return;
+        el.classList.remove('mfx-shake');
+        void el.offsetWidth;
+        el.classList.add('mfx-shake');
+        setTimeout(() => el.classList.remove('mfx-shake'), 360);
+      }
+
+      // 6. Zero-layout-shift button state morph (idle -> spinner -> check -> idle)
+      function morphButton(btn, mode = 'success', holdMs = 1100) {
+        if (!btn) return;
+        if (!btn.dataset.mfxOrigHtml) btn.dataset.mfxOrigHtml = btn.innerHTML;
+        const w = btn.offsetWidth;
+        if (w) btn.style.minWidth = `${w}px`;
+        if (mode === 'loading') {
+          btn.innerHTML = `<svg class="w-3.5 h-3.5 mfx-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9" stroke-opacity="0.25"/><path d="M21 12a9 9 0 0 0-9-9" stroke-linecap="round"/></svg>`;
+        } else if (mode === 'success') {
+          btn.innerHTML = `<svg class="w-3.5 h-3.5 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path class="mfx-check-path" d="M5 13l4 4L19 7"/></svg>`;
+          clearTimeout(btn._mfxTimer);
+          btn._mfxTimer = setTimeout(() => {
+            if (btn.dataset.mfxOrigHtml) btn.innerHTML = btn.dataset.mfxOrigHtml;
+            btn.style.minWidth = '';
+            delete btn.dataset.mfxOrigHtml;
+            if (window.lucide) lucide.createIcons();
+          }, holdMs);
+        } else {
+          if (btn.dataset.mfxOrigHtml) btn.innerHTML = btn.dataset.mfxOrigHtml;
+          btn.style.minWidth = '';
+          delete btn.dataset.mfxOrigHtml;
+          if (window.lucide) lucide.createIcons();
+        }
+      }
+
+      // Wire subtle morph feedback on Screenshot & Save buttons (non-destructive)
+      function initActionFeedback() {
+        const shotBtn = document.getElementById('mbScreenshotBtn');
+        if (shotBtn) {
+          shotBtn.addEventListener('click', () => morphButton(shotBtn, 'success', 950));
+        }
+        const beginBtn = document.getElementById('psBeginSetBtn');
+        if (beginBtn) {
+          beginBtn.addEventListener('click', () => {
+            const filled = document.querySelectorAll('#psLineupGrid .setup-bubble').length;
+            if (filled < 6) shake(document.getElementById('psLineupGrid'));
+          });
+        }
+      }
+
+      function init() {
+        initDesktopSheen();
+        initTabIndicator();
+        initToastUpgrade();
+        initActionFeedback();
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init, { once: true });
+      } else {
+        init();
+      }
+
+      return {
+        shake,
+        morphButton,
+        animateNumber,
+        destroy: () => { while (cleanups.length) cleanups.pop()(); }
+      };
     })();
   </script>
 </body>
