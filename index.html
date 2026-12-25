@@ -1056,10 +1056,6 @@
 
       <!-- Right Actions (hidden on Home, shown inside sub-pages) -->
       <div id="headerRightActions" class="hidden items-center gap-1.5 sm:gap-2">
-        <button id="saveSetBtn" class="px-2.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold flex items-center gap-1 transition shadow-sm" title="Save complete S1-S6 set">
-          <i data-lucide="save" class="w-3.5 h-3.5"></i>
-          <span class="hidden md:inline">Save Set</span>
-        </button>
         <button id="deleteSetBtn" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white border border-slate-700 transition hidden" title="Delete saved set">
           <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
         </button>
@@ -4842,7 +4838,7 @@
         saveSetModal.classList.remove('flex');
       };
 
-      document.getElementById('saveSetBtn').addEventListener('click', () => {
+      document.getElementById('saveSetBtn')?.addEventListener('click', () => {
         saveSetInput.value = state.activeSetName === 'Default 5-1' ? '' : state.activeSetName;
         saveSetModal.classList.remove('hidden');
         saveSetModal.classList.add('flex');
@@ -6147,28 +6143,55 @@
         });
       }
       async function ghPutFile(cfg, filePath, payloadObj, commitMsg) {
+        const branch = cfg.branch || 'main';
         const apiUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${filePath.split('/').map(encodeURIComponent).join('/')}`;
         const headers = {
           'Authorization': `Bearer ${cfg.token}`,
           'Accept': 'application/vnd.github+json',
           'Content-Type': 'application/json'
         };
-        let sha = undefined;
-        const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(cfg.branch || 'main')}`, { headers });
-        if (getRes.ok) sha = (await getRes.json()).sha;
-        const body = {
-          message: commitMsg,
-          content: b64EncodeUnicode(JSON.stringify(payloadObj, null, 2)),
-          branch: cfg.branch || 'main'
+        const contentB64 = b64EncodeUnicode(JSON.stringify(payloadObj, null, 2));
+
+        const attemptPut = async () => {
+          let sha = undefined;
+          const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}&_t=${Date.now()}`, {
+            headers,
+            cache: 'no-store'
+          });
+          if (getRes.ok) {
+            const getData = await getRes.json();
+            sha = getData.sha;
+          } else if (getRes.status !== 404) {
+            throw new Error(`HTTP ${getRes.status} reading ${filePath}`);
+          }
+          const body = { message: commitMsg, content: contentB64, branch };
+          if (sha) body.sha = sha;
+          return fetch(apiUrl, {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify(body),
+            cache: 'no-store'
+          });
         };
-        if (sha) body.sha = sha;
-        const putRes = await fetch(apiUrl, { method: 'PUT', headers, body: JSON.stringify(body) });
-        if (!putRes.ok) throw new Error(`HTTP ${putRes.status} (${filePath})`);
+
+        let putRes = await attemptPut();
+        // Retry once on 409 Conflict with a freshly fetched SHA
+        if (putRes.status === 409) {
+          await new Promise(r => setTimeout(r, 250));
+          putRes = await attemptPut();
+        }
+        if (!putRes.ok) {
+          let detail = '';
+          try { const j = await putRes.json(); if (j && j.message) detail = ` — ${j.message}`; } catch {}
+          throw new Error(`HTTP ${putRes.status} (${filePath})${detail}`);
+        }
       }
       async function ghGetFile(cfg, filePath) {
-        const apiUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${filePath.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(cfg.branch || 'main')}`;
+        const branch = cfg.branch || 'main';
+        const apiUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${filePath.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(branch)}&_t=${Date.now()}`;
         const res = await fetch(apiUrl, {
-          headers: { 'Authorization': `Bearer ${cfg.token}`, 'Accept': 'application/vnd.github+json' }
+          headers: { 'Authorization': `Bearer ${cfg.token}`, 'Accept': 'application/vnd.github+json' },
+          cache: 'no-store'
         });
         if (!res.ok) throw new Error(`HTTP ${res.status} (${filePath})`);
         const data = await res.json();
