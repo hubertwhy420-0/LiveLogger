@@ -6227,7 +6227,7 @@
             const parsed = await ghGetFile(cfg, cfg.rotPath || 'data/livelogger_rotations.json');
             if (parsed.formationSets) {
               Object.assign(state.formationSets, parsed.formationSets);
-              saveState();
+              savePersistent();
               renderFormationList();
             }
             done.push('Rotations');
@@ -6236,7 +6236,7 @@
             const parsed = await ghGetFile(cfg, cfg.rosPath || 'data/livelogger_rosters.json');
             if (parsed.savedRosters) {
               Object.assign(state.savedRosters, parsed.savedRosters);
-              saveState();
+              savePersistent();
               renderRostersPage();
             }
             done.push('Rosters');
