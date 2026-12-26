@@ -612,10 +612,10 @@
     }
 
     /* Rotation & State smooth hover lifts on folder cards, bench chips, and serve order rows */
-    #editorFormationList > *, #rostersGrid > *, #recordsList > * {
+    #editorFormationList > *:not(.col-span-full):not(.empty-state-msg), #rostersGrid > *:not(.col-span-full):not(.empty-state-msg), #recordsList > *:not(.col-span-full):not(.empty-state-msg) {
       transition: transform 240ms var(--ease-spring-soft), box-shadow 240ms ease, border-color 220ms ease;
     }
-    #editorFormationList > *:hover, #rostersGrid > *:hover, #recordsList > *:hover {
+    #editorFormationList > *:not(.col-span-full):not(.empty-state-msg):hover, #rostersGrid > *:not(.col-span-full):not(.empty-state-msg):hover, #recordsList > *:not(.col-span-full):not(.empty-state-msg):hover {
       transform: translateY(-3px);
       box-shadow: 0 12px 26px -10px rgba(0, 0, 0, 0.55);
     }
@@ -1391,6 +1391,7 @@
           <!-- Scoreboard -->
           <div class="flex items-center gap-2 sm:gap-3">
             <div class="flex items-center gap-1.5">
+              <button type="button" id="mlToHomeBtn" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-sky-600/30 border border-slate-700 text-[9px] font-extrabold text-sky-300 tabular-nums transition" title="Call Home Timeout (no timer)">TO <span id="mlToHomeCnt">0/2</span></button>
               <span id="mlHomeRot" class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">S1</span>
               <span class="text-[11px] font-bold text-sky-400 uppercase flex items-center gap-1">
                 <span id="mlHomeServeDot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>HOME
@@ -1404,6 +1405,7 @@
                 AWAY<span id="mlAwayServeDot" class="w-2 h-2 rounded-full bg-amber-400 inline-block opacity-0"></span>
               </span>
               <span id="mlAwayRot" class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">S1</span>
+              <button type="button" id="mlToAwayBtn" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-rose-600/30 border border-slate-700 text-[9px] font-extrabold text-rose-300 tabular-nums transition" title="Call Away Timeout (no timer)">TO <span id="mlToAwayCnt">0/2</span></button>
             </div>
           </div>
 
@@ -1460,6 +1462,7 @@
             <div class="flex items-center justify-between gap-2 px-1">
               <div class="flex items-center gap-2 text-[11px] font-semibold min-w-0">
                 <span id="mlStatusText" class="text-slate-300 truncate">Drag ball to serve</span>
+                <button type="button" id="mlServeTypeBtn" class="px-2 py-0.5 rounded-full bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/45 text-amber-200 text-[10px] font-extrabold shrink-0 transition" title="Hold or tap to change serve type (F / JF / J / H)">JF</button>
                 <span id="mlLastEventPill" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px] font-bold hidden shrink-0"></span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
@@ -1559,7 +1562,15 @@
             </div>
             <h2 class="text-base font-bold text-white">Records</h2>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap justify-end">
+            <button type="button" id="recBackupStatus" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700 text-[10px] font-bold text-slate-400 transition" title="Backup status">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span id="recBackupText">Backup ready</span>
+            </button>
+            <button type="button" id="newRecFolderBtn" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-400/45 text-emerald-200 text-xs font-bold flex items-center gap-1.5 transition" title="Create Records folder">
+              <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Folder</span>
+            </button>
             <button type="button" id="exportRecordsBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 transition" title="Export JSON">
               <i data-lucide="download" class="w-3.5 h-3.5"></i>
               <span class="hidden sm:inline">Export</span>
@@ -1967,6 +1978,7 @@
           </button>
         </div>
       </div>
+      <div id="qsSetFilterBar" class="px-4 sm:px-5 pt-3 pb-0 flex items-center gap-1 overflow-x-auto shrink-0"></div>
       <div id="quickStatsBody" class="p-4 sm:p-5 overflow-y-auto flex flex-col gap-4"></div>
     </div>
   </div>
@@ -1988,6 +2000,7 @@
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
+      <div id="lsSetFilterBar" class="px-4 pt-3 pb-0 flex items-center gap-1 overflow-x-auto shrink-0"></div>
       <div id="liveStatsBody" class="p-4 overflow-y-auto flex-1"></div>
     </div>
   </div>
@@ -2066,7 +2079,41 @@
   </div>
 
   <!-- TOAST -->
-    <!-- ENDGAME SAVE MODAL -->
+    <!-- NEW RECORDS FOLDER MODAL -->
+  <div id="newRecFolderModal" class="hidden fixed inset-0 z-[10065] bg-slate-950/80 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl p-5 flex flex-col gap-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-white">New Records Folder</h3>
+        <button type="button" id="nrfCancelBtn" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <input id="nrfNameInput" type="text" placeholder="e.g. Spring Tournament" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="nrfCancelBtn2" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">Cancel</button>
+        <button type="button" id="nrfCreateBtn" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GLOBAL DELETE CONFIRMATION MODAL -->
+  <div id="confirmDeleteModal" class="hidden fixed inset-0 z-[10060] bg-slate-950/80 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl p-5 flex flex-col gap-4">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-400/35 flex items-center justify-center text-rose-400 shrink-0">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </div>
+        <div class="min-w-0">
+          <h3 id="cdTitle" class="text-sm font-extrabold text-white">Delete item?</h3>
+          <p id="cdMsg" class="text-xs text-slate-400 mt-1 leading-relaxed">This action cannot be undone.</p>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="cdCancelBtn" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">Cancel</button>
+        <button type="button" id="cdConfirmBtn" class="py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold transition">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ENDGAME SAVE MODAL -->
   <div id="endgameSaveModal" class="hidden fixed inset-0 z-[10010] bg-slate-950/80 backdrop-blur-sm items-center justify-center p-4">
     <div class="w-full max-w-sm bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl p-5 flex flex-col gap-4">
       <div class="flex items-start justify-between gap-2">
@@ -2080,7 +2127,7 @@
       </div>
       <div id="egScoreSummary" class="bg-slate-950/70 border border-slate-800 rounded-xl px-4 py-3 flex items-center justify-center gap-6 tabular-nums"></div>
       <div class="text-xs text-slate-300 font-semibold text-center leading-relaxed">
-        Save the opponent's (Away) statistics too?
+        This will finalize and close the live match.<br/>Save the opponent's (Away) statistics too?
       </div>
       <div class="flex flex-col gap-2">
         <button type="button" id="egSaveBothBtn" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition flex items-center justify-center gap-2">
@@ -2140,13 +2187,22 @@
             <div id="recDetailSub" class="text-[11px] text-slate-400 tabular-nums truncate"></div>
           </div>
         </div>
-        <div id="recDetailSideWrap" class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 shrink-0"></div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="recExportPdfBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1 transition" title="Export Match Report PDF">
+            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">PDF</span>
+          </button>
+          <div id="recDetailSideWrap" class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 shrink-0"></div>
+        </div>
       </div>
       <!-- Internal Record Tabs (NOT in global app header) -->
-      <div class="flex items-center gap-1.5 overflow-x-auto max-w-6xl w-full mx-auto pb-0.5">
-        <button type="button" data-rec-tab="tables" class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition">Tables</button>
-        <button type="button" data-rec-tab="maps" class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition">Maps</button>
-        <button type="button" data-rec-tab="individual" class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition">Individual</button>
+      <div class="flex items-center justify-between gap-2 overflow-x-auto max-w-6xl w-full mx-auto pb-0.5">
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" data-rec-tab="tables" class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition">Tables</button>
+          <button type="button" data-rec-tab="maps" class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition">Maps</button>
+          <button type="button" data-rec-tab="individual" class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition">Individual</button>
+        </div>
+        <div id="recSetFilterBar" class="flex items-center gap-1 shrink-0"></div>
       </div>
     </div>
     <div id="recordDetailBody" class="flex-1 overflow-y-auto px-3 sm:px-5 py-4">
@@ -2164,6 +2220,42 @@
       // 1. CONSTANTS & DEFAULT DATA MODEL
       // =====================================================================
       const STORAGE_KEY = 'volleypulse_state_v1';
+
+      let _cdOnConfirm = null;
+      function confirmAction(title, message, onConfirm, confirmLabel = 'Delete', accent = 'rose') {
+        const m = document.getElementById('confirmDeleteModal');
+        if (!m) { onConfirm?.(); return; }
+        document.getElementById('cdTitle').textContent = title || 'Confirm action?';
+        document.getElementById('cdMsg').textContent = message || 'Please confirm to continue.';
+        const btn = document.getElementById('cdConfirmBtn');
+        if (btn) {
+          btn.textContent = confirmLabel;
+          btn.className = accent === 'sky'
+            ? 'py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold transition'
+            : 'py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold transition';
+        }
+        _cdOnConfirm = onConfirm;
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+        if (window.lucide) lucide.createIcons();
+      }
+      function confirmDelete(title, message, onConfirm) {
+        confirmAction(title, message, onConfirm, 'Delete', 'rose');
+      }
+      function _closeConfirmDelete() {
+        const m = document.getElementById('confirmDeleteModal');
+        if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+        _cdOnConfirm = null;
+      }
+      document.getElementById('cdCancelBtn')?.addEventListener('click', _closeConfirmDelete);
+      document.getElementById('cdConfirmBtn')?.addEventListener('click', () => {
+        const fn = _cdOnConfirm;
+        _closeConfirmDelete();
+        if (typeof fn === 'function') fn();
+      });
+      document.getElementById('confirmDeleteModal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'confirmDeleteModal') _closeConfirmDelete();
+      });
 
       const POSITIONS = ['S', 'OH', 'OP', 'MB', 'L', 'SS'];
 
@@ -3893,16 +3985,18 @@
             delBtn.addEventListener('click', (e) => {
               e.stopPropagation();
               if (Object.keys(state.savedRosters).length <= 1) return;
-              delete state.savedRosters[r.id];
-              if (state.activeRosterId === r.id) {
-                state.activeRosterId = Object.keys(state.savedRosters)[0];
-                state.roster = mapListToCourtRoster(state.savedRosters[state.activeRosterId].list);
-              }
-              savePersistent();
-              renderRostersPage();
-              renderEditorRosterSelect();
-              renderLive();
-              showToast(`Deleted "${r.name}"`);
+              confirmDelete(`Delete "${r.name}"?`, 'This roster and its player list will be permanently removed.', () => {
+                delete state.savedRosters[r.id];
+                if (state.activeRosterId === r.id) {
+                  state.activeRosterId = Object.keys(state.savedRosters)[0];
+                  state.roster = mapListToCourtRoster(state.savedRosters[state.activeRosterId].list);
+                }
+                savePersistent();
+                renderRostersPage();
+                renderEditorRosterSelect();
+                renderLive();
+                showToast(`Deleted "${r.name}"`);
+              });
             });
           }
           return card;
@@ -4018,11 +4112,14 @@
           rmBtn.innerHTML = '<i data-lucide="x" class="w-3.5 h-3.5"></i>';
           rmBtn.addEventListener('click', () => {
             if (r.list.length <= 1) return;
-            r.list.splice(idx, 1);
-            if (isActive) state.roster = mapListToCourtRoster(r.list);
-            savePersistent();
-            renderRosterEditPage();
-            renderLive();
+            const pLabel = `#${p.number}${p.name ? ' ' + p.name : ''}`;
+            confirmDelete(`Remove ${pLabel}?`, `This player will be removed from "${r.name}".`, () => {
+              r.list.splice(idx, 1);
+              if (isActive) state.roster = mapListToCourtRoster(r.list);
+              savePersistent();
+              renderRosterEditPage();
+              renderLive();
+            });
           });
 
           row.append(numIn, posGroup, nameIn, rmBtn);
@@ -4384,15 +4481,17 @@
             delBtn.addEventListener('click', (e) => {
               e.stopPropagation();
               if (Object.keys(state.formationSets).length <= 1) return;
-              delete state.formationSets[f.id];
-              if (state.activeFormationId === f.id) {
-                state.activeFormationId = Object.keys(state.formationSets)[0];
-                state.editingOpen = false;
-              }
-              savePersistent();
-              renderFormationList();
-              updateEditingTabUI();
-              showToast(`Deleted "${f.name}"`);
+              confirmDelete(`Delete "${f.name}"?`, 'This saved rotation formation will be permanently removed.', () => {
+                delete state.formationSets[f.id];
+                if (state.activeFormationId === f.id) {
+                  state.activeFormationId = Object.keys(state.formationSets)[0];
+                  state.editingOpen = false;
+                }
+                savePersistent();
+                renderFormationList();
+                updateEditingTabUI();
+                showToast(`Deleted "${f.name}"`);
+              });
             });
           }
           return card;
@@ -5194,15 +5293,29 @@
         return JSON.parse(JSON.stringify(getRosterList(rosterId)));
       }
 
+      function makeEmptyDist() {
+        return { frOH: 0, OP: 0, MB: 0, brOH: 0, Dump: 0 };
+      }
+      function makeEmptySrvTypes() {
+        return {
+          F:  { tot: 0, ace: 0, err: 0 },
+          JF: { tot: 0, ace: 0, err: 0 },
+          J:  { tot: 0, ace: 0, err: 0 },
+          H:  { tot: 0, ace: 0, err: 0 }
+        };
+      }
       function makeEmptyTeamStats() {
         return {
           attPts: 0, attTot: 0, attErr: 0,
           attIS: { tot: 0, pts: 0, err: 0 },
           attOOS: { tot: 0, pts: 0, err: 0 },
           attSq: {},
-          attDist: { frOH: 0, OP: 0, MB: 0, brOH: 0, Dump: 0 },
+          attDist: makeEmptyDist(),
+          attDistIS: makeEmptyDist(),
+          attDistOOS: makeEmptyDist(),
           srvPts: 0, srvTot: 0, srvErr: 0,
           srvOrigins: { Left: 0, Mid: 0, Right: 0 },
+          srvTypes: makeEmptySrvTypes(),
           srvSq: {},
           recTot: 0, recPos: 0, recEq: 0, recNeg: 0, recStar: 0,
           blkPts: 0, blkTouch: 0, blkErr: 0, digTot: 0, digPos: 0, digEq: 0, digNeg: 0, teamErr: 0,
@@ -5213,7 +5326,7 @@
       function makeEmptyRotStats() {
         const out = {};
         ['S1', 'S6', 'S5', 'S4', 'S3', 'S2'].forEach(r => {
-          out[r] = { soTot: 0, soWon: 0, ptsLost: 0, srvTot: 0 };
+          out[r] = { soTot: 0, soWon: 0, bpTot: 0, bpWon: 0, ptsLost: 0, srvTot: 0 };
         });
         return out;
       }
@@ -5221,7 +5334,11 @@
       function ensureRotStats(sideStats) {
         if (!sideStats.rotStats) sideStats.rotStats = makeEmptyRotStats();
         ['S1', 'S6', 'S5', 'S4', 'S3', 'S2'].forEach(r => {
-          if (!sideStats.rotStats[r]) sideStats.rotStats[r] = { soTot: 0, soWon: 0, ptsLost: 0, srvTot: 0 };
+          if (!sideStats.rotStats[r]) sideStats.rotStats[r] = { soTot: 0, soWon: 0, bpTot: 0, bpWon: 0, ptsLost: 0, srvTot: 0 };
+          else {
+            if (sideStats.rotStats[r].bpTot === undefined) sideStats.rotStats[r].bpTot = 0;
+            if (sideStats.rotStats[r].bpWon === undefined) sideStats.rotStats[r].bpWon = 0;
+          }
         });
         return sideStats.rotStats;
       }
@@ -5234,11 +5351,83 @@
           attSq: {},
           srvPts: 0, srvTot: 0, srvErr: 0,
           srvOrigins: { Left: 0, Mid: 0, Right: 0 },
+          srvTypes: makeEmptySrvTypes(),
           srvSq: {},
           recTot: 0, recPos: 0, recEq: 0, recNeg: 0, recStar: 0,
           blkPts: 0, blkTouch: 0, blkErr: 0, digTot: 0, digPos: 0, digEq: 0, digNeg: 0,
           setSetter: 0, setOOS: 0, rallies: 0
         };
+      }
+
+      // Generic numeric tree difference for exact zero-drift per-set stats
+      function diffNumericObj(cur, base) {
+        if (typeof cur === 'number') return Math.max(0, cur - (typeof base === 'number' ? base : 0));
+        if (!cur || typeof cur !== 'object') return cur;
+        const out = Array.isArray(cur) ? [] : {};
+        Object.keys(cur).forEach(k => {
+          out[k] = diffNumericObj(cur[k], base ? base[k] : undefined);
+        });
+        return out;
+      }
+      function captureCompletedSetStats(setNum) {
+        const key = String(setNum);
+        if (!ML.bySet) ML.bySet = {};
+        ML.bySet[key] = {
+          home: diffNumericObj(ML.stats.home, ML.setBaselineStats?.home),
+          away: diffNumericObj(ML.stats.away, ML.setBaselineStats?.away)
+        };
+        ML.setBaselineStats = JSON.parse(JSON.stringify(ML.stats));
+      }
+      function getLiveStatsForFilter(filter) {
+        if (!filter || filter === 'ALL') return ML.stats;
+        if (String(filter) === String(ML.setNum)) {
+          return {
+            home: diffNumericObj(ML.stats.home, ML.setBaselineStats?.home),
+            away: diffNumericObj(ML.stats.away, ML.setBaselineStats?.away)
+          };
+        }
+        return ML.bySet?.[String(filter)] || {
+          home: { team: makeEmptyTeamStats(), indv: {}, rotStats: makeEmptyRotStats() },
+          away: { team: makeEmptyTeamStats(), indv: {}, rotStats: makeEmptyRotStats() }
+        };
+      }
+      function getRecordStatsForFilter(rec, filter) {
+        if (!filter || filter === 'ALL') return rec.stats;
+        return rec.bySet?.[String(filter)] || {
+          home: { team: makeEmptyTeamStats(), indv: {}, rotStats: makeEmptyRotStats() },
+          away: { team: makeEmptyTeamStats(), indv: {}, rotStats: makeEmptyRotStats() }
+        };
+      }
+
+      // Auto-backup timestamp helper
+      const BACKUP_TS_KEY = 'livelogger_last_backup_v1';
+      function getLastBackupTs() {
+        try { return Number(localStorage.getItem(BACKUP_TS_KEY) || 0); } catch { return 0; }
+      }
+      function markBackupDone(label = 'Auto-backup confirmed') {
+        const now = Date.now();
+        try { localStorage.setItem(BACKUP_TS_KEY, String(now)); } catch {}
+        updateBackupBadge();
+        return now;
+      }
+      function updateBackupBadge() {
+        const btn = document.getElementById('recBackupStatus');
+        const txt = document.getElementById('recBackupText');
+        if (!btn || !txt) return;
+        const ts = getLastBackupTs();
+        const recs = loadRecords();
+        const latestRecTs = recs.reduce((m, r) => Math.max(m, r.updatedTs || 0), 0);
+        if (!ts) {
+          txt.textContent = recs.length ? 'Backup pending' : 'Backup ready';
+          btn.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-[10px] font-bold text-amber-200 transition';
+        } else if (latestRecTs > ts + 2000) {
+          txt.textContent = 'Unsynced changes';
+          btn.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-[10px] font-bold text-amber-200 transition';
+        } else {
+          const hm = new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          txt.textContent = `Backed up ${hm}`;
+          btn.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-200 transition';
+        }
       }
 
       function loadRecords() {
@@ -5315,6 +5504,14 @@
         history: [],
         hitLog: [],
         serveLog: [],
+        timeoutLog: [],
+        timeouts: { home: 0, away: 0 },
+        serveType: 'JF', // 'F' | 'JF' (default) | 'J' | 'H'
+        bySet: {},
+        setBaselineStats: {
+          home: { team: makeEmptyTeamStats(), indv: {}, rotStats: makeEmptyRotStats() },
+          away: { team: makeEmptyTeamStats(), indv: {}, rotStats: makeEmptyRotStats() }
+        },
         lastSetSystem: 'IS',
         selectedBench: null, // { side, playerId }
         lastDragEnd: null
@@ -5473,6 +5670,8 @@
 
       // --- PRE-SET SETUP MODAL ---
       function openPreSetModal() {
+        ML.timeouts = { home: 0, away: 0 };
+        ML.serveType = 'JF';
         document.getElementById('psModalTitle').textContent = `Set ${ML.setNum} Setup`;
         if (ML.setNum > 1 && Array.isArray(ML.prevSetLineup) && ML.prevSetLineup.length === 6) {
           ML.homeLineup = ML.prevSetLineup.map(pl => pl ? (ML.homeAll.find(x => x.id === pl.id) || pl) : null);
@@ -6324,6 +6523,7 @@
       });
 
       function startNextRally() {
+        ML.serveType = 'JF';
         closeQuickPosPopup();
         ML.pendingAttack = null;
         ML.blockContext = null;
@@ -6382,6 +6582,12 @@
           recRS.soTot = (recRS.soTot || 0) + 1;
           if (winner === recSide) recRS.soWon = (recRS.soWon || 0) + 1;
         }
+        const srvRotBP = prevServing === 'home' ? ML.homeRot : ML.awayRot;
+        const srvRSBP = ensureRotStats(ML.stats[prevServing])[srvRotBP];
+        if (srvRSBP) {
+          srvRSBP.bpTot = (srvRSBP.bpTot || 0) + 1;
+          if (winner === prevServing) srvRSBP.bpWon = (srvRSBP.bpWon || 0) + 1;
+        }
         const loserRot = loser === 'home' ? ML.homeRot : ML.awayRot;
         const loserRS = ensureRotStats(ML.stats[loser])[loserRot];
         if (loserRS) loserRS.ptsLost = (loserRS.ptsLost || 0) + 1;
@@ -6403,6 +6609,7 @@
         const target = ML.setNum === 5 ? 15 : 25;
         const h = ML.scoreHome, a = ML.scoreAway;
         if ((h >= target || a >= target) && Math.abs(h - a) >= 2) {
+          captureCompletedSetStats(ML.setNum);
           ML.setScores.push(`${h}-${a}`);
           if (h > a) ML.setsHome++; else ML.setsAway++;
           addMLLog(`Set ${ML.setNum} finished (${h}-${a})`, 'amber');
@@ -6692,6 +6899,8 @@
           setScores: scores.filter(Boolean),
           homeAll: JSON.parse(JSON.stringify(ML.homeAll || [])),
           awayAll: saveAway ? JSON.parse(JSON.stringify(ML.awayAll || [])) : [],
+          bySet: JSON.parse(JSON.stringify(ML.bySet || {})),
+          timeoutLog: JSON.parse(JSON.stringify(ML.timeoutLog || [])),
           stats: statsCopy,
           serveLog: saveAway ? JSON.parse(JSON.stringify(ML.serveLog || [])) : (ML.serveLog || []).filter(e => e.side === 'home' || e.recSide === 'home'),
           hitLog: saveAway ? JSON.parse(JSON.stringify(ML.hitLog || [])) : (ML.hitLog || []).filter(e => e.side === 'home' || e.defSide === 'home')
@@ -6700,9 +6909,21 @@
         if (idx >= 0) recs[idx] = entry;
         else recs.unshift(entry);
         saveRecords(recs);
-        showToast(isLiveSet ? `Saved Set ${ML.setNum - 1} snapshot` : `Saved "${ML.name}" (${saveAway ? 'Home & Away' : 'Home only'})`);
+        if (!isLiveSet && (ML.scoreHome > 0 || ML.scoreAway > 0)) {
+          captureCompletedSetStats(ML.setNum);
+        }
         const cfg = loadGhCfg();
-        if (cfg.autoSync && isGhReady(cfg)) ghPushRecords(true);
+        if (cfg.autoSync && isGhReady(cfg)) {
+          ghPushRecords(true).then(ok => {
+            if (ok) {
+              markBackupDone('GitHub backup confirmed');
+              showToast(`Saved & auto-backed up "${ML.name}"`);
+            }
+          });
+        } else {
+          markBackupDone('Local backup confirmed');
+          showToast(isLiveSet ? `Set ${ML.setNum - 1} snapshot backed up locally` : `Saved "${ML.name}" (backed up locally)`);
+        }
       }
 
       function openEndgameSaveModal() {
@@ -6835,12 +7056,36 @@
         // Ball-only color-coded trail layer (Touch 1 sky, Touch 2 amber, Touch 3 rose)
         svg.appendChild(createSvgEl('g', { id: 'mcBallTrailLayer' }));
 
-        // Draggable ball (TOP layer!)
+        // Official FIVB V200W-style ball defs (18-panel blue & yellow swirl + 3D shade)
+        const bClip = createSvgEl('clipPath', { id: 'v200wClip' });
+        bClip.appendChild(createSvgEl('circle', { cx: 0, cy: 0, r: 12 }));
+        defs.appendChild(bClip);
+        const bShade = createSvgEl('radialGradient', { id: 'v200wShade', cx: '34%', cy: '28%', r: '72%' });
+        bShade.appendChild(createSvgEl('stop', { offset: '0%', 'stop-color': '#ffffff', 'stop-opacity': '0.45' }));
+        bShade.appendChild(createSvgEl('stop', { offset: '42%', 'stop-color': '#ffffff', 'stop-opacity': '0.0' }));
+        bShade.appendChild(createSvgEl('stop', { offset: '100%', 'stop-color': '#0b1930', 'stop-opacity': '0.45' }));
+        defs.appendChild(bShade);
+
+        // Draggable ball (TOP layer!) — Official Mikasa V200W-inspired blue & yellow panels
         const ball = createSvgEl('g', { id: 'matchBall', class: 'match-ball' });
-        ball.appendChild(createSvgEl('circle', { cx: 0, cy: 2, r: 12, fill: 'rgba(15,23,42,0.35)' }));
-        ball.appendChild(createSvgEl('circle', { cx: 0, cy: 0, r: 12, fill: '#fef08a', stroke: '#1e3a8a', 'stroke-width': 2 }));
-        ball.appendChild(createSvgEl('path', { d: 'M-11 -1 Q0 5 11 -1', fill: 'none', stroke: '#1d4ed8', 'stroke-width': 1.8 }));
-        ball.appendChild(createSvgEl('path', { d: 'M-5 -11 Q4 0 -5 11', fill: 'none', stroke: '#2563eb', 'stroke-width': 1.5 }));
+        ball.appendChild(createSvgEl('circle', { cx: 0, cy: 2.2, r: 12, fill: 'rgba(15,23,42,0.42)' }));
+        const bArt = createSvgEl('g', { 'clip-path': 'url(#v200wClip)' });
+        // Base vivid yellow (#ffd100)
+        bArt.appendChild(createSvgEl('circle', { cx: 0, cy: 0, r: 12, fill: '#ffd100' }));
+        // Iconic sweeping royal-blue (#0057b8) panels
+        bArt.appendChild(createSvgEl('path', { d: 'M-13 -4 C-6 -10, 4 -12, 13 -5 L13 -13 L-13 -13 Z', fill: '#0057b8' }));
+        bArt.appendChild(createSvgEl('path', { d: 'M-13 5 C-4 10, 5 11, 13 4 L13 13 L-13 13 Z', fill: '#0057b8' }));
+        bArt.appendChild(createSvgEl('path', { d: 'M-5 -12 C2 -5, 4 3, -3 12 L2 12 C8 3, 7 -5, 1 -12 Z', fill: '#0057b8' }));
+        // Crisp dark-navy seam lines separating panels
+        bArt.appendChild(createSvgEl('path', { d: 'M-13 -4 C-6 -10, 4 -12, 13 -5', fill: 'none', stroke: '#0b2a5b', 'stroke-width': 0.9 }));
+        bArt.appendChild(createSvgEl('path', { d: 'M-13 5 C-4 10, 5 11, 13 4', fill: 'none', stroke: '#0b2a5b', 'stroke-width': 0.9 }));
+        bArt.appendChild(createSvgEl('path', { d: 'M-5 -12 C2 -5, 4 3, -3 12', fill: 'none', stroke: '#0b2a5b', 'stroke-width': 0.85 }));
+        bArt.appendChild(createSvgEl('path', { d: 'M1 -12 C7 -5, 8 3, 2 12', fill: 'none', stroke: '#0b2a5b', 'stroke-width': 0.85 }));
+        bArt.appendChild(createSvgEl('path', { d: 'M-12 -1 Q-4 2 2 -1', fill: 'none', stroke: '#0b2a5b', 'stroke-width': 0.7, opacity: '0.75' }));
+        // Subtle 3D glossy highlight & bottom shadow
+        bArt.appendChild(createSvgEl('circle', { cx: 0, cy: 0, r: 12, fill: 'url(#v200wShade)' }));
+        ball.appendChild(bArt);
+        ball.appendChild(createSvgEl('circle', { cx: 0, cy: 0, r: 12, fill: 'none', stroke: '#0b2a5b', 'stroke-width': 1.25 }));
         svg.appendChild(ball);
 
         attachBallDrag(svg, ball);
@@ -7485,9 +7730,23 @@
         const srvRot = srvSide === 'home' ? ML.homeRot : ML.awayRot;
         const recSideForLog = srvSide === 'home' ? 'away' : 'home';
         const recRotForLog = recSideForLog === 'home' ? ML.homeRot : ML.awayRot;
+        const sType = ML.serveType || 'JF';
+        if (!st.srvTypes) st.srvTypes = makeEmptySrvTypes();
+        if (!st.srvTypes[sType]) st.srvTypes[sType] = { tot: 0, ace: 0, err: 0 };
+        st.srvTypes[sType].tot++;
+        if (outcome === 'ace') st.srvTypes[sType].ace++;
+        if (outcome === 'err') st.srvTypes[sType].err++;
+        if (srvPlayer) {
+          const siT = getIndv(srvSide, srvPlayer.id);
+          if (!siT.srvTypes) siT.srvTypes = makeEmptySrvTypes();
+          if (!siT.srvTypes[sType]) siT.srvTypes[sType] = { tot: 0, ace: 0, err: 0 };
+          siT.srvTypes[sType].tot++;
+          if (outcome === 'ace') siT.srvTypes[sType].ace++;
+          if (outcome === 'err') siT.srvTypes[sType].err++;
+        }
         const srvRS = ensureRotStats(ML.stats[srvSide])[srvRot];
         if (srvRS) srvRS.srvTot = (srvRS.srvTot || 0) + 1;
-        ML.serveLog.push({ side: srvSide, srvRot, recSide: recSideForLog, recRot: recRotForLog, playerNum: srvPlayer?.number || '?', originZone, originX: ML.serverX, sq, outcome, recGrade });
+        ML.serveLog.push({ setNum: ML.setNum, side: srvSide, srvRot, serveType: sType, recSide: recSideForLog, recRot: recRotForLog, playerNum: srvPlayer?.number || '?', originZone, originX: ML.serverX, sq, outcome, recGrade });
       }
 
       function detectAttackTarget(pt, attSide) {
@@ -7606,7 +7865,12 @@
           const t = ML.stats[bc.attSide].team;
           t.attTot++;
           t[bc.sysKey].tot++;
-          if (bc.attDistKey && t.attDist[bc.attDistKey] !== undefined) t.attDist[bc.attDistKey]++;
+          if (bc.attDistKey && t.attDist[bc.attDistKey] !== undefined) {
+            t.attDist[bc.attDistKey]++;
+            if (!t.attDistIS) t.attDistIS = makeEmptyDist();
+            if (!t.attDistOOS) t.attDistOOS = makeEmptyDist();
+            (bc.sysKey === 'attOOS' ? t.attDistOOS : t.attDistIS)[bc.attDistKey]++;
+          }
           bumpSq(t.attSq, sq || bc.origSq, 'dug');
           const di = getIndv(bc.attSide, bc.attPl.id);
           di.attTot++;
@@ -7670,7 +7934,12 @@
         const sysKey = ML.lastSetSystem === 'OOS' ? 'attOOS' : 'attIS';
         t.attTot++;
         t[sysKey].tot++;
-        if (ML.lastAttackType && t.attDist[ML.lastAttackType] !== undefined) t.attDist[ML.lastAttackType]++;
+        if (ML.lastAttackType && t.attDist[ML.lastAttackType] !== undefined) {
+          t.attDist[ML.lastAttackType]++;
+          if (!t.attDistIS) t.attDistIS = makeEmptyDist();
+          if (!t.attDistOOS) t.attDistOOS = makeEmptyDist();
+          (sysKey === 'attOOS' ? t.attDistOOS : t.attDistIS)[ML.lastAttackType]++;
+        }
         bumpSq(t.attSq, sq, outcome);
 
         const ind = attPl ? getIndv(attSide, attPl.id) : null;
@@ -7681,7 +7950,7 @@
         }
         const defSideForLog = attSide === 'home' ? 'away' : 'home';
         const defRotForLog = defSideForLog === 'home' ? ML.homeRot : ML.awayRot;
-        if (sq) ML.hitLog.push({ side: attSide, defSide: defSideForLog, defRot: defRotForLog, sq, outcome, player: attPl?.number || '?', sys: ML.lastSetSystem });
+        if (sq) ML.hitLog.push({ setNum: ML.setNum, side: attSide, defSide: defSideForLog, defRot: defRotForLog, sq, outcome, player: attPl?.number || '?', sys: ML.lastSetSystem });
 
         if (outcome === 'kill') {
           t.attPts++;
@@ -7712,6 +7981,19 @@
         document.getElementById('mlScoreHome').textContent = ML.scoreHome;
         document.getElementById('mlScoreAway').textContent = ML.scoreAway;
         document.getElementById('mlHomeRot').textContent = ML.homeRot;
+        const toH = document.getElementById('mlToHomeCnt');
+        const toA = document.getElementById('mlToAwayCnt');
+        if (toH) toH.textContent = `${ML.timeouts?.home || 0}/2`;
+        if (toA) toA.textContent = `${ML.timeouts?.away || 0}/2`;
+        const toHBtn = document.getElementById('mlToHomeBtn');
+        const toABtn = document.getElementById('mlToAwayBtn');
+        if (toHBtn) toHBtn.disabled = (ML.timeouts?.home || 0) >= 2;
+        if (toABtn) toABtn.disabled = (ML.timeouts?.away || 0) >= 2;
+        const stBtn = document.getElementById('mlServeTypeBtn');
+        if (stBtn) {
+          stBtn.textContent = ML.serveType || 'JF';
+          stBtn.classList.toggle('opacity-40', ML.rallyStep !== 'serve');
+        }
         document.getElementById('mlAwayRot').textContent = ML.awayRot;
         const awayRotBtns = document.getElementById('mlAwayPreServeRotBtns');
         if (awayRotBtns) {
@@ -7855,22 +8137,94 @@
               const svg = document.getElementById('matchCourtSvg');
               let pDrag = false;
               let startX = 0, startY = 0;
+              let srvHoldTimer = null;
+              let srvHoldOpen = false;
+              let srvHoldMenu = null;
+              let srvHoldPills = [];
+              let srvChosenType = null;
+              const SERVE_TYPES_HOLD = [
+                { code: 'F',  label: 'F · Float' },
+                { code: 'JF', label: 'JF · Jump Float' },
+                { code: 'J',  label: 'J · Jump Serve' },
+                { code: 'H',  label: 'H · Hybrid' }
+              ];
+              const hitTestSrvPills = (cx, cy) => {
+                let matched = null;
+                for (const p of srvHoldPills) {
+                  const r = p.getBoundingClientRect();
+                  if (cx >= r.left - 8 && cx <= r.right + 8 && cy >= r.top - 18 && cy <= r.bottom + 26) { matched = p; break; }
+                }
+                if (matched) srvChosenType = matched.dataset.stype;
+                srvHoldPills.forEach(p => p.classList.toggle('is-active', p === matched));
+              };
+              const closeSrvHoldMenu = () => {
+                if (srvHoldMenu) {
+                  srvHoldMenu.classList.remove('is-open');
+                  srvHoldPills.forEach(p => p.classList.remove('is-active'));
+                }
+                srvHoldOpen = false;
+                srvHoldPills = [];
+              };
+
               g.addEventListener('pointerdown', (e) => {
                 if (ML.faultMode || ML.selectedBench) return;
                 pDrag = true;
                 g._didDrag = false;
+                srvHoldOpen = false;
+                srvChosenType = ML.serveType || 'JF';
                 startX = e.clientX;
                 startY = e.clientY;
                 g.classList.add('dragging');
                 if (g._cp?.isServerReady && ML.rallyStep === 'serve') {
                   const bEl = document.getElementById('matchBall');
                   if (bEl) bEl.classList.add('dragging');
+                  clearTimeout(srvHoldTimer);
+                  srvHoldTimer = setTimeout(() => {
+                    if (!pDrag || g._didDrag) return;
+                    srvHoldOpen = true;
+                    g._didDrag = true; // prevent click popup on release
+                    srvHoldMenu = document.getElementById('psHoldPosMenu');
+                    if (!srvHoldMenu) {
+                      srvHoldMenu = document.createElement('div');
+                      srvHoldMenu.id = 'psHoldPosMenu';
+                      document.body.appendChild(srvHoldMenu);
+                    }
+                    srvHoldMenu.innerHTML = '';
+                    srvHoldPills = SERVE_TYPES_HOLD.map(st => {
+                      const p = document.createElement('span');
+                      p.className = 'ps-hold-pill';
+                      p.dataset.stype = st.code;
+                      p.textContent = st.code;
+                      if ((ML.serveType || 'JF') === st.code) {
+                        p.style.borderColor = 'rgba(251, 191, 36, 0.85)';
+                        p.style.color = '#ffffff';
+                      }
+                      srvHoldMenu.appendChild(p);
+                      return p;
+                    });
+                    const tr = g.getBoundingClientRect();
+                    const mx = Math.max(96, Math.min(window.innerWidth - 96, tr.left + tr.width / 2));
+                    const isTopSide = tr.top < 110;
+                    const my = isTopSide ? (tr.bottom + 48) : (tr.top - 10);
+                    srvHoldMenu.style.left = `${mx}px`;
+                    srvHoldMenu.style.top = `${my}px`;
+                    void srvHoldMenu.offsetWidth;
+                    srvHoldMenu.classList.add('is-open');
+                    if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
+                  }, 280);
                 }
                 try { g.setPointerCapture(e.pointerId); } catch {}
               });
               g.addEventListener('pointermove', (e) => {
                 if (!pDrag) return;
-                if (Math.hypot(e.clientX - startX, e.clientY - startY) > 5) g._didDrag = true;
+                if (srvHoldOpen) {
+                  hitTestSrvPills(e.clientX, e.clientY);
+                  return;
+                }
+                if (Math.hypot(e.clientX - startX, e.clientY - startY) > 6) {
+                  g._didDrag = true;
+                  clearTimeout(srvHoldTimer);
+                }
                 const pt = svgPt(svg, e);
                 const cur = g._cp;
                 if (cur?.isServerReady && ML.rallyStep === 'serve') {
@@ -7889,12 +8243,22 @@
                 }
               });
               const endPlayerDrag = (e) => {
+                clearTimeout(srvHoldTimer);
                 if (!pDrag) return;
                 pDrag = false;
                 g.classList.remove('dragging');
                 const bEl = document.getElementById('matchBall');
                 if (bEl) bEl.classList.remove('dragging');
                 try { g.releasePointerCapture(e.pointerId); } catch {}
+                if (srvHoldOpen) {
+                  const chosen = srvChosenType || 'JF';
+                  closeSrvHoldMenu();
+                  ML.serveType = chosen;
+                  renderMatchCourt();
+                  const meta = SERVE_TYPES_HOLD.find(x => x.code === chosen);
+                  showToast(`Serve type: ${meta ? meta.label : chosen}`);
+                  return;
+                }
 
                 // If player token was dragged to the ball -> automatically log a Dig attempt!
                 const cur = g._cp;
@@ -8650,7 +9014,7 @@
       }
       function render16Grid(mapObj, mode = 'attack') {
         let html = '<div class="w-full max-w-[320px] mx-auto flex flex-col">';
-        html += '<div class="w-full h-[3px] bg-white mb-[1px]"></div>';
+        html += '<div class="flex flex-col items-center mb-[2px]"><span class="text-[8px] font-extrabold tracking-[0.22em] text-white/75 uppercase leading-none mb-1">Net</span><div class="relative w-[calc(100%+12px)] -mx-[6px] h-[3px] bg-white/95 flex items-center justify-center"><div class="w-full border-t border-dashed border-slate-900/45"></div></div></div>';
         html += '<div class="grid grid-cols-4 grid-rows-4 aspect-square w-full gap-px bg-slate-950/70">';
         for (let sq = 1; sq <= 16; sq++) {
           const c = mapObj?.[sq];
@@ -8735,19 +9099,19 @@
 
       function buildCourtSetDiagram(dist, label, accentColor) {
         const zones = [
-          { key: 'frOH', label: 'OH (L)', x: 34,  y: 44,  col: '#e0f2fe' },
-          { key: 'MB',   label: 'MB',     x: 100, y: 44,  col: '#fef3c7' },
-          { key: 'OP',   label: 'OP (R)', x: 166, y: 44,  col: '#ffe4e6' },
-          { key: 'brOH', label: 'Pipe',   x: 100, y: 140, col: '#f3e8ff' }
+          { key: 'frOH', label: 'OH (L)', x: 34,  y: 33,  col: '#e0f2fe' },
+          { key: 'MB',   label: 'MB',     x: 100, y: 33,  col: '#fef3c7' },
+          { key: 'OP',   label: 'OP (R)', x: 166, y: 33,  col: '#ffe4e6' },
+          { key: 'brOH', label: 'Pipe',   x: 100, y: 138, col: '#f3e8ff' }
         ];
         const total = (dist.frOH || 0) + (dist.OP || 0) + (dist.MB || 0) + (dist.brOH || 0) + (dist.Dump || 0);
         const labelsSvg = zones.map(z => {
           const cnt = dist[z.key] || 0;
           const p = total > 0 ? Math.round((cnt / total) * 100) : 0;
           return `<g style="filter: drop-shadow(0 1px 2px rgba(15,23,42,0.75));">
-            <text x="${z.x}" y="${z.y - 6}" text-anchor="middle" fill="${z.col}" font-size="10" font-weight="800" letter-spacing="0.04em">${z.label}</text>
-            <text x="${z.x}" y="${z.y + 13}" text-anchor="middle" fill="#ffffff" font-size="19" font-weight="900">${p}%</text>
-            <text x="${z.x}" y="${z.y + 25}" text-anchor="middle" fill="rgba(255,255,255,0.82)" font-size="9" font-weight="700">${cnt}</text>
+            <text x="${z.x}" y="${z.y - 7}" text-anchor="middle" fill="${z.col}" font-size="9.5" font-weight="800" letter-spacing="0.04em">${z.label}</text>
+            <text x="${z.x}" y="${z.y + 11}" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="900">${p}%</text>
+            <text x="${z.x}" y="${z.y + 23}" text-anchor="middle" fill="rgba(255,255,255,0.85)" font-size="9" font-weight="700">${cnt}</text>
           </g>`;
         }).join('');
         return `<div class="flex flex-col gap-1.5">
@@ -8765,11 +9129,85 @@
         </div>`;
       }
 
+      function buildFullCourtSetDiagram(homeDist, awayDist) {
+        const renderHalfLabels = (dist, zones) => {
+          const total = (dist.frOH || 0) + (dist.OP || 0) + (dist.MB || 0) + (dist.brOH || 0) + (dist.Dump || 0);
+          return zones.map(z => {
+            const cnt = dist[z.key] || 0;
+            const p = total > 0 ? Math.round((cnt / total) * 100) : 0;
+            return `<g style="filter: drop-shadow(0 1px 2px rgba(15,23,42,0.78));">
+              <text x="${z.x}" y="${z.y - 8}" text-anchor="middle" fill="${z.col}" font-size="9" font-weight="800" letter-spacing="0.04em">${z.label}</text>
+              <text x="${z.x}" y="${z.y + 9}" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="900">${p}%</text>
+              <text x="${z.x}" y="${z.y + 20}" text-anchor="middle" fill="rgba(255,255,255,0.85)" font-size="8.5" font-weight="700">${cnt}</text>
+            </g>`;
+          }).join('');
+        };
+        const aTot = (awayDist.frOH || 0) + (awayDist.OP || 0) + (awayDist.MB || 0) + (awayDist.brOH || 0) + (awayDist.Dump || 0);
+        const hTot = (homeDist.frOH || 0) + (homeDist.OP || 0) + (homeDist.MB || 0) + (homeDist.brOH || 0) + (homeDist.Dump || 0);
+
+        // Top half (AWAY, y: 0..200, 3m line at y=133, net at y=200)
+        // Front row centered at y=164 (text spans ~147..184 -> clear of 133 and 200)
+        // Back row centered at y=62 (clear of 0 and 133)
+        const awayZones = [
+          { key: 'brOH', label: 'Pipe',   x: 100, y: 62,  col: '#f3e8ff' },
+          { key: 'OP',   label: 'OP (R)', x: 34,  y: 164, col: '#ffe4e6' },
+          { key: 'MB',   label: 'MB',     x: 100, y: 164, col: '#fef3c7' },
+          { key: 'frOH', label: 'OH (L)', x: 166, y: 164, col: '#e0f2fe' }
+        ];
+        // Bottom half (HOME, y: 200..400, net at y=200, 3m line at y=267)
+        // Front row centered at y=232 (text spans ~215..252 -> clear of 200 and 267)
+        // Back row centered at y=336 (clear of 267 and 400)
+        const homeZones = [
+          { key: 'frOH', label: 'OH (L)', x: 34,  y: 232, col: '#e0f2fe' },
+          { key: 'MB',   label: 'MB',     x: 100, y: 232, col: '#fef3c7' },
+          { key: 'OP',   label: 'OP (R)', x: 166, y: 232, col: '#ffe4e6' },
+          { key: 'brOH', label: 'Pipe',   x: 100, y: 336, col: '#f3e8ff' }
+        ];
+
+        return `<div class="flex flex-col items-center gap-1.5">
+          <div class="w-full max-w-[240px] flex items-center justify-between text-[10px] font-extrabold tracking-wider">
+            <span class="text-rose-400">AWAY</span>
+            <span class="text-slate-400 font-semibold tabular-nums">${aTot} att${awayDist.Dump ? ' · ' + awayDist.Dump + ' dump' : ''}</span>
+          </div>
+          <svg viewBox="0 0 200 400" class="w-full max-w-[240px] aspect-[1/2] overflow-visible">
+            <rect x="0" y="0" width="200" height="400" fill="#d98b44" />
+            <line x1="0" y1="133" x2="200" y2="133" stroke="rgba(255,255,255,0.78)" stroke-width="1.5" />
+            <line x1="0" y1="267" x2="200" y2="267" stroke="rgba(255,255,255,0.78)" stroke-width="1.5" />
+            <rect x="0" y="0" width="200" height="400" fill="none" stroke="rgba(255,255,255,0.78)" stroke-width="1.5" />
+            <line x1="-6" y1="200" x2="206" y2="200" stroke="#ffffff" stroke-width="3" />
+            ${renderHalfLabels(awayDist, awayZones)}
+            ${renderHalfLabels(homeDist, homeZones)}
+          </svg>
+          <div class="w-full max-w-[240px] flex items-center justify-between text-[10px] font-extrabold tracking-wider">
+            <span class="text-sky-400">HOME</span>
+            <span class="text-slate-400 font-semibold tabular-nums">${hTot} att${homeDist.Dump ? ' · ' + homeDist.Dump + ' dump' : ''}</span>
+          </div>
+        </div>`;
+      }
+
+      let curLiveSetFilter = 'ALL';
+      function renderLiveSetFilterPills(containerId, rerenderFn) {
+        const bar = document.getElementById(containerId);
+        if (!bar) return;
+        const setNums = new Set(Object.keys(ML.bySet || {}));
+        setNums.add(String(ML.setNum));
+        const ordered = Array.from(setNums).sort((a, b) => Number(a) - Number(b));
+        if (curLiveSetFilter !== 'ALL' && !ordered.includes(String(curLiveSetFilter))) curLiveSetFilter = 'ALL';
+        const mk = (val, lbl) => `<button type="button" data-ls-set="${val}" class="px-2.5 py-1 rounded-lg text-[10px] font-bold transition whitespace-nowrap ${String(curLiveSetFilter) === String(val) ? 'bg-sky-600 text-white' : 'bg-slate-800/70 text-slate-400 hover:text-white'}">${lbl}</button>`;
+        bar.innerHTML = mk('ALL', 'Whole Game') + ordered.map(n => mk(n, `Set ${n}`)).join('');
+        bar.querySelectorAll('[data-ls-set]').forEach(b => b.addEventListener('click', () => {
+          curLiveSetFilter = b.dataset.lsSet;
+          rerenderFn();
+        }));
+      }
+
       function renderQuickStatsModal() {
         const body = document.getElementById('quickStatsBody');
         if (!body) return;
-        const ht = ML.stats.home.team;
-        const at = ML.stats.away.team;
+        renderLiveSetFilterPills('qsSetFilterBar', renderQuickStatsModal);
+        const fs = getLiveStatsForFilter(curLiveSetFilter);
+        const ht = fs.home.team;
+        const at = fs.away.team;
         const hOppErr = at.attErr + at.srvErr + at.teamErr;
         const aOppErr = ht.attErr + ht.srvErr + ht.teamErr;
 
@@ -8832,9 +9270,8 @@
             <!-- Court Set Distribution Diagrams -->
             <div class="bg-slate-900/50 border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
               <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-300">Set Distribution (Court View)</div>
-              <div class="grid grid-cols-2 gap-2.5">
-                ${buildCourtSetDiagram(ht.attDist, 'HOME', '#38bdf8')}
-                ${buildCourtSetDiagram(at.attDist, 'AWAY', '#fb7185')}
+              <div class="flex items-center justify-center py-1">
+                ${buildFullCourtSetDiagram(ht.attDist, at.attDist)}
               </div>
             </div>
           </div>
@@ -8872,6 +9309,8 @@
       function renderLiveStatsModal() {
         const body = document.getElementById('liveStatsBody');
         if (!body) return;
+        renderLiveSetFilterPills('lsSetFilterBar', renderLiveStatsModal);
+        const fsLive = getLiveStatsForFilter(curLiveSetFilter);
         ['stTabTeam', 'stTabHome', 'stTabAway', 'stTabMaps'].forEach(id => {
           const b = document.getElementById(id);
           if (!b) return;
@@ -8880,7 +9319,7 @@
         });
 
         if (curStatsTab === 'team') {
-          const ht = ML.stats.home.team, at = ML.stats.away.team;
+          const ht = fsLive.home.team, at = fsLive.away.team;
           const fmtSys = (o) => o && o.tot ? `${o.pts}/${o.tot} (${pct(o.pts, o.tot)} · Eff ${effStr(o)})` : '—';
           const fmtOrig = (o) => `L:${o.Left} · M:${o.Mid} · R:${o.Right}`;
           const rows = [
@@ -8985,22 +9424,31 @@
 
       document.getElementById('mlNextSetBtn')?.addEventListener('click', () => {
         const h = ML.scoreHome, a = ML.scoreAway;
-        ML.setScores.push(`${h}-${a}`);
-        if (h > a) ML.setsHome++;
-        else if (a > h) ML.setsAway++;
-        addMLLog(`Set ${ML.setNum} ended (${h}-${a})`, 'amber');
-        ML.setNum++;
-        if (ML.setNum >= 2 && ML.setNum <= 4 && ML.lastSetFirstServe) {
-          ML.firstServe = ML.lastSetFirstServe === 'home' ? 'away' : 'home';
-          ML.firstServeHint = 'Auto (FIVB alternate) · tap to override';
-        } else if (ML.setNum === 5) {
-          ML.firstServeHint = 'Set 5 coin toss';
-        }
-        saveMatchRecord(true);
-        ML.scoreHome = 0;
-        ML.scoreAway = 0;
-        openPreSetModal();
-        showToast(`Ready for Set ${ML.setNum}`);
+        confirmAction(
+          `Finish Set ${ML.setNum} (${h}–${a})?`,
+          `This will save Set ${ML.setNum} and advance to Set ${ML.setNum + 1}.`,
+          () => {
+            captureCompletedSetStats(ML.setNum);
+            ML.setScores.push(`${h}-${a}`);
+            if (h > a) ML.setsHome++;
+            else if (a > h) ML.setsAway++;
+            addMLLog(`Set ${ML.setNum} ended (${h}-${a})`, 'amber');
+            ML.setNum++;
+            if (ML.setNum >= 2 && ML.setNum <= 4 && ML.lastSetFirstServe) {
+              ML.firstServe = ML.lastSetFirstServe === 'home' ? 'away' : 'home';
+              ML.firstServeHint = 'Auto (FIVB alternate) · tap to override';
+            } else if (ML.setNum === 5) {
+              ML.firstServeHint = 'Set 5 coin toss';
+            }
+            saveMatchRecord(true);
+            ML.scoreHome = 0;
+            ML.scoreAway = 0;
+            openPreSetModal();
+            showToast(`Ready for Set ${ML.setNum}`);
+          },
+          'Next Set',
+          'sky'
+        );
       });
 
       document.getElementById('mlEndMatchBtn')?.addEventListener('click', () => {
@@ -9021,11 +9469,12 @@
       // --- RECORDS PAGE ---
       function renderRecordsPage() {
         updateGhIndicator();
+        updateBackupBadge();
         const list = document.getElementById('recordsList');
         if (!list) return;
         const recs = loadRecords();
         if (!recs.length) {
-          list.innerHTML = `<div class="col-span-full bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-400">No saved matches yet</div>`;
+          list.innerHTML = `<div class="col-span-full min-h-[45vh] flex items-center justify-center text-center text-sm font-medium text-slate-500 empty-state-msg" style="box-shadow:none;transform:none;pointer-events:none;">No saved matches yet</div>`;
           return;
         }
         list.innerHTML = '';
@@ -9057,14 +9506,17 @@
           });
           el.querySelector('[data-del-rec]')?.addEventListener('click', (e) => {
             e.stopPropagation();
-            const next = loadRecords().filter(x => x.id !== r.id);
-            saveRecords(next);
-            stripItemFromAllStacks('records', r.id);
-            saveStacks();
-            if (activeStackModal?.scope === 'records') renderStackModal();
-            renderRecordsPage();
-            const cfg = loadGhCfg();
-            if (cfg.autoSync && isGhReady(cfg)) ghPushRecords(true);
+            confirmDelete(`Delete "${r.name}"?`, 'This saved match record and all of its statistics will be permanently removed.', () => {
+              const next = loadRecords().filter(x => x.id !== r.id);
+              saveRecords(next);
+              stripItemFromAllStacks('records', r.id);
+              saveStacks();
+              if (activeStackModal?.scope === 'records') renderStackModal();
+              renderRecordsPage();
+              showToast(`Deleted "${r.name}"`);
+              const cfg = loadGhCfg();
+              if (cfg.autoSync && isGhReady(cfg)) ghPushRecords(true);
+            });
           });
           return el;
         };
@@ -9090,6 +9542,8 @@
       let curRecAttPid = 'TEAM';
       let curRecMissedRot = 'ALL';
       let curRecPlayerId = null;
+      let curRecSetFilter = 'ALL';
+      let curRecDistSys = 'ALL'; // 'ALL' | 'IS' | 'OOS'
 
       function recordHasAway(rec) {
         if (!rec) return false;
@@ -9107,6 +9561,8 @@
         curRecAttPid = 'TEAM';
         curRecMissedRot = 'ALL';
         curRecPlayerId = null;
+        curRecSetFilter = 'ALL';
+        curRecDistSys = 'ALL';
         if (recordHasAway(rec)) {
           const pm = document.getElementById('recSidePickerModal');
           document.getElementById('recPickTitle').textContent = rec.name || 'Match Record';
@@ -9169,7 +9625,7 @@
         let total = 0;
         for (let sq = 1; sq <= 16; sq++) total += (countsMap[sq] || 0);
         let html = '<div class="w-full max-w-[320px] mx-auto flex flex-col">';
-        html += '<div class="w-full h-[3px] bg-white mb-[1px]"></div>';
+        html += '<div class="flex flex-col items-center mb-[2px]"><span class="text-[8px] font-extrabold tracking-[0.22em] text-white/75 uppercase leading-none mb-1">Net</span><div class="relative w-[calc(100%+12px)] -mx-[6px] h-[3px] bg-white/95 flex items-center justify-center"><div class="w-full border-t border-dashed border-slate-900/45"></div></div></div>';
         html += '<div class="grid grid-cols-4 grid-rows-4 aspect-square w-full gap-px bg-slate-950/70">';
         for (let sq = 1; sq <= 16; sq++) {
           const cnt = countsMap[sq] || 0;
@@ -9194,7 +9650,7 @@
 
       function renderAttackKill16Grid(mapObj) {
         let html = '<div class="w-full max-w-[340px] mx-auto flex flex-col">';
-        html += '<div class="w-full h-[3px] bg-white mb-[1px]"></div>';
+        html += '<div class="flex flex-col items-center mb-[2px]"><span class="text-[8px] font-extrabold tracking-[0.22em] text-white/75 uppercase leading-none mb-1">Net</span><div class="relative w-[calc(100%+12px)] -mx-[6px] h-[3px] bg-white/95 flex items-center justify-center"><div class="w-full border-t border-dashed border-slate-900/45"></div></div></div>';
         html += '<div class="grid grid-cols-4 grid-rows-4 aspect-square w-full gap-px bg-slate-950/70">';
         for (let sq = 1; sq <= 16; sq++) {
           const c = mapObj?.[sq];
@@ -9237,7 +9693,24 @@
         const side = curRecSide;
         const isAway = side === 'away';
         const hasAway = recordHasAway(rec);
-        const sideStats = rec.stats?.[side] || { team: makeEmptyTeamStats(), indv: {}, rotStats: makeEmptyRotStats() };
+        // Render Record Set Filter pills (Whole Game / Set 1 / Set 2...)
+        const rfBar = document.getElementById('recSetFilterBar');
+        if (rfBar) {
+          const setKeys = Object.keys(rec.bySet || {}).sort((a, b) => Number(a) - Number(b));
+          if (curRecSetFilter !== 'ALL' && !setKeys.includes(String(curRecSetFilter))) curRecSetFilter = 'ALL';
+          if (setKeys.length) {
+            const mk = (v, l) => `<button type="button" data-rec-set="${v}" class="px-2 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition ${String(curRecSetFilter) === String(v) ? (isAway ? 'bg-rose-600 text-white' : 'bg-sky-600 text-white') : 'bg-slate-800/70 text-slate-400 hover:text-white'}">${l}</button>`;
+            rfBar.innerHTML = mk('ALL', 'All') + setKeys.map(k => mk(k, `S${k}`)).join('');
+            rfBar.querySelectorAll('[data-rec-set]').forEach(b => b.addEventListener('click', () => {
+              curRecSetFilter = b.dataset.recSet;
+              renderRecordDetail();
+            }));
+          } else {
+            rfBar.innerHTML = '';
+          }
+        }
+        const filteredRecStats = getRecordStatsForFilter(rec, curRecSetFilter);
+        const sideStats = filteredRecStats?.[side] || { team: makeEmptyTeamStats(), indv: {}, rotStats: makeEmptyRotStats() };
         const t = Object.assign(makeEmptyTeamStats(), sideStats.team || {});
         const rotStats = sideStats.rotStats || makeEmptyRotStats();
         const isLive = (rec.status || '').startsWith('Live');
@@ -9292,14 +9765,17 @@
           const blkTot = (t.blkPts || 0) + (t.blkTouch || 0) + (t.blkErr || 0);
 
           const rotRows = ['S1', 'S6', 'S5', 'S4', 'S3', 'S2'].map(r => {
-            const rs = rotStats[r] || { soTot: 0, soWon: 0, ptsLost: 0, srvTot: 0 };
+            const rs = rotStats[r] || { soTot: 0, soWon: 0, bpTot: 0, bpWon: 0, ptsLost: 0, srvTot: 0 };
             const soPct = rs.soTot > 0 ? Math.round((rs.soWon / rs.soTot) * 100) + '%' : '—';
-            return `<tr>
-              <td class="py-2 pr-2 font-extrabold ${sideAccentText}">${r}</td>
-              <td class="py-2 px-2 text-center text-white font-bold tabular-nums">${rs.soWon || 0} / ${rs.soTot || 0}</td>
-              <td class="py-2 px-2 text-center font-extrabold text-emerald-400 tabular-nums">${soPct}</td>
-              <td class="py-2 px-2 text-center text-slate-300 tabular-nums">${rs.srvTot || 0}</td>
-              <td class="py-2 pl-2 text-right font-bold text-rose-300 tabular-nums">${rs.ptsLost || 0}</td>
+            const bpPct = rs.bpTot > 0 ? Math.round((rs.bpWon / rs.bpTot) * 100) + '%' : '—';
+            const isRotSel = curRecMissedRot === r;
+            const isRotDim = curRecMissedRot !== 'ALL' && !isRotSel;
+            return `<tr class="rec-rot-row ${isRotSel ? 'is-selected' : ''} ${isRotDim ? 'opacity-40' : ''}" data-tbl-rot="${r}">
+              <td class="py-2 pr-2 font-extrabold ${isRotSel ? 'text-emerald-300' : sideAccentText}">${r}</td>
+              <td class="py-2 px-1.5 text-center font-extrabold text-emerald-400 tabular-nums">${soPct}</td>
+              <td class="py-2 px-1.5 text-center font-extrabold text-amber-300 tabular-nums">${bpPct}</td>
+              <td class="py-2 px-1.5 text-center text-slate-300 tabular-nums">${rs.srvTot || 0}</td>
+              <td class="py-2 pl-1.5 text-right font-bold text-rose-300 tabular-nums">${rs.ptsLost || 0}</td>
             </tr>`;
           }).join('');
 
@@ -9319,7 +9795,8 @@
                 ['Errors', t.srvErr || 0, 'text-rose-400'],
                 ['Ace %', pct(t.srvPts || 0, t.srvTot || 0)],
                 ['Error %', pct(t.srvErr || 0, t.srvTot || 0)],
-                ['Origin L / M / R', `${orig.Left} / ${orig.Mid} / ${orig.Right}${oTot ? ` (${pct(orig.Left, oTot)}/${pct(orig.Mid, oTot)}/${pct(orig.Right, oTot)})` : ''}`, 'text-slate-300']
+                ['Origin L / M / R', `${orig.Left} / ${orig.Mid} / ${orig.Right}${oTot ? ` (${pct(orig.Left, oTot)}/${pct(orig.Mid, oTot)}/${pct(orig.Right, oTot)})` : ''}`, 'text-slate-300'],
+                ['F / JF / J / H', `${t.srvTypes?.F?.tot || 0} / ${t.srvTypes?.JF?.tot || 0} / ${t.srvTypes?.J?.tot || 0} / ${t.srvTypes?.H?.tot || 0}`, 'text-amber-300']
               ], sideBorder)}
               ${recStatTableCard('Reception', 'target', sideAccentText, [
                 ['Total Attempts', t.recTot || 0],
@@ -9352,9 +9829,9 @@
                   <thead class="text-[10px] uppercase text-slate-400 border-b border-slate-800">
                     <tr>
                       <th class="py-1.5 pr-2 text-left">Rot</th>
-                      <th class="py-1.5 px-2 text-center">SO</th>
-                      <th class="py-1.5 px-2 text-center">%</th>
-                      <th class="py-1.5 px-2 text-center">Srv</th>
+                      <th class="py-1.5 px-1.5 text-center">SO%</th>
+                      <th class="py-1.5 px-1.5 text-center">BP%</th>
+                      <th class="py-1.5 px-1.5 text-center">Srv</th>
                       <th class="py-1.5 pl-2 text-right">Lost</th>
                     </tr>
                   </thead>
@@ -9362,6 +9839,10 @@
                 </table>
               </div>
             </div>`;
+          wrap.querySelectorAll('[data-tbl-rot]').forEach(row => row.addEventListener('click', () => {
+            curRecMissedRot = curRecMissedRot === row.dataset.tblRot ? 'ALL' : row.dataset.tblRot;
+            renderRecordDetail();
+          }));
         }
 
         // ----- TAB 2: COMBINED MAPS (Attack 16-Grid + Set Distribution + Missed Rec 16-Grids + Rotations) -----
@@ -9372,15 +9853,17 @@
           let totBalls = 0, totKills = 0;
           Object.values(attSrc).forEach(c => { totBalls += (c?.tot || 0); totKills += (c?.pts || 0); });
 
-          const dist = t.attDist || { frOH: 0, OP: 0, MB: 0, brOH: 0, Dump: 0 };
+          const dist = curRecDistSys === 'IS' ? (t.attDistIS || makeEmptyDist())
+                     : curRecDistSys === 'OOS' ? (t.attDistOOS || makeEmptyDist())
+                     : (t.attDist || makeEmptyDist());
           const dTot = (dist.frOH || 0) + (dist.OP || 0) + (dist.MB || 0) + (dist.brOH || 0) + (dist.Dump || 0);
 
           const oppSide = side === 'home' ? 'away' : 'home';
-          const srvEvents = (rec.serveLog || []).filter(e =>
+          const srvEvents = (rec.serveLog || []).filter(e => (curRecSetFilter === 'ALL' || !e.setNum || String(e.setNum) === String(curRecSetFilter)) &&
             e.outcome === 'ace' && (e.recSide ? e.recSide === side : e.side === oppSide) &&
             (curRecMissedRot === 'ALL' || e.recRot === curRecMissedRot)
           );
-          const attEvents = (rec.hitLog || []).filter(e =>
+          const attEvents = (rec.hitLog || []).filter(e => (curRecSetFilter === 'ALL' || !e.setNum || String(e.setNum) === String(curRecSetFilter)) &&
             e.outcome === 'kill' && (e.defSide ? e.defSide === side : e.side === oppSide) &&
             (curRecMissedRot === 'ALL' || e.defRot === curRecMissedRot)
           );
@@ -9424,9 +9907,11 @@
               </div>
 
               <div class="bg-slate-900/90 border ${sideBorder} rounded-2xl p-4 flex flex-col gap-3">
-                <div class="flex items-center justify-between">
-                  <h4 class="text-xs font-extrabold uppercase tracking-wider text-white">Set Distribution (Court View)</h4>
-                  <span class="text-[11px] font-bold text-slate-400 tabular-nums">IS ${t.setSetter || 0} · OOS ${t.setOOS || 0}</span>
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <h4 class="text-xs font-extrabold uppercase tracking-wider text-white">Set Distribution</h4>
+                  <div class="flex items-center gap-1">
+                    ${['ALL','IS','OOS'].map(k => `<button type="button" data-rec-dsys="${k}" class="px-2 py-0.5 rounded-md text-[10px] font-bold transition ${curRecDistSys === k ? sideTabActive : 'bg-slate-800 text-slate-400 hover:text-white'}">${k === 'ALL' ? 'All' : k}</button>`).join('')}
+                  </div>
                 </div>
                 ${buildCourtSetDiagram(dist, isAway ? 'AWAY' : 'HOME', sideHex)}
                 <div class="grid grid-cols-5 gap-1.5 text-center text-[10px] pt-1">
@@ -9444,7 +9929,9 @@
               <div class="text-xs font-semibold text-slate-400">
                 Missed receptions: <span class="text-white font-extrabold">${curRecMissedRot === 'ALL' ? 'All Rotations' : `Rotation ${curRecMissedRot}`}</span>
               </div>
-              ${curRecMissedRot !== 'ALL' ? `<button type="button" id="recMissedResetBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition">All Rotations</button>` : ''}
+              <div class="flex items-center gap-1 flex-wrap">
+                ${['ALL', 'S1', 'S6', 'S5', 'S4', 'S3', 'S2'].map(r => `<button type="button" data-rec-grot="${r}" class="px-2 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap transition ${curRecMissedRot === r ? 'bg-emerald-600 text-white' : 'bg-slate-800/80 text-slate-400 hover:text-white'}">${r === 'ALL' ? 'All' : r}</button>`).join('')}
+              </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div class="bg-slate-900/90 border ${sideBorder} rounded-2xl p-4 flex flex-col gap-2.5">
@@ -9497,11 +9984,15 @@
                 </table>
               </div>
             </div>`;
+          wrap.querySelectorAll('[data-rec-dsys]').forEach(btn => btn.addEventListener('click', () => {
+            curRecDistSys = btn.dataset.recDsys;
+            renderRecordDetail();
+          }));
           wrap.querySelectorAll('[data-rec-attpid]').forEach(btn => btn.addEventListener('click', () => {
             curRecAttPid = btn.dataset.recAttpid;
             renderRecordDetail();
           }));
-          wrap.querySelector('#recMissedResetBtn')?.addEventListener('click', () => { curRecMissedRot = 'ALL'; renderRecordDetail(); });
+          wrap.querySelectorAll('[data-rec-grot]').forEach(b => b.addEventListener('click', () => { curRecMissedRot = b.dataset.recGrot; renderRecordDetail(); }));
           wrap.querySelectorAll('[data-missed-rot]').forEach(row => row.addEventListener('click', () => {
             curRecMissedRot = curRecMissedRot === row.dataset.missedRot ? 'ALL' : row.dataset.missedRot;
             renderRecordDetail();
@@ -9627,7 +10118,7 @@
             </div>`;
           }).filter(Boolean).join('');
 
-          wrap.innerHTML = rowsHtml || `<div class="bg-slate-900/90 border ${sideBorder} rounded-2xl p-8 text-center text-sm text-slate-400">No players saved for this side.</div>`;
+          wrap.innerHTML = rowsHtml || `<div class="min-h-[45vh] flex items-center justify-center text-center text-sm font-medium text-slate-500 empty-state-msg" style="box-shadow:none;transform:none;pointer-events:none;">No saved players yet</div>`;
           wrap.querySelectorAll('[data-rec-pid]').forEach(btn => btn.addEventListener('click', () => {
             curRecPlayerId = btn.dataset.recPid;
             renderRecordDetail();
@@ -9637,6 +10128,372 @@
         if (window.lucide) lucide.createIcons();
       }
 
+      // --- Timeout Buttons (no timer) ---
+      const callTimeout = (side) => {
+        if (!ML.timeouts) ML.timeouts = { home: 0, away: 0 };
+        if (ML.timeouts[side] >= 2) { showToast(`${side.toUpperCase()} has no timeouts left in Set ${ML.setNum}`); return; }
+        ML.timeouts[side]++;
+        if (!ML.timeoutLog) ML.timeoutLog = [];
+        ML.timeoutLog.push({
+          setNum: ML.setNum, side,
+          scoreHome: ML.scoreHome, scoreAway: ML.scoreAway,
+          rotHome: ML.homeRot, rotAway: ML.awayRot,
+          ts: Date.now()
+        });
+        addMLLog(`Timeout ${side.toUpperCase()} (${ML.timeouts[side]}/2 · ${ML.scoreHome}-${ML.scoreAway})`, 'amber');
+        renderMatchCourt();
+        showToast(`${side.toUpperCase()} Timeout (${ML.timeouts[side]}/2)`);
+      };
+      document.getElementById('mlToHomeBtn')?.addEventListener('click', () => callTimeout('home'));
+      document.getElementById('mlToAwayBtn')?.addEventListener('click', () => callTimeout('away'));
+
+      // --- Serve Type Hold/Tap Slide-to-Select Menu (Default: JF) ---
+      const getServeTypeMenu = () => {
+        let m = document.getElementById('psHoldPosMenu');
+        if (!m) { m = document.createElement('div'); m.id = 'psHoldPosMenu'; document.body.appendChild(m); }
+        return m;
+      };
+      const serveTypeBtn = document.getElementById('mlServeTypeBtn');
+      if (serveTypeBtn) {
+        const SERVE_TYPES = [
+          { code: 'F',  label: 'F · Float' },
+          { code: 'JF', label: 'JF · Jump Float' },
+          { code: 'J',  label: 'J · Jump Serve' },
+          { code: 'H',  label: 'H · Hybrid' }
+        ];
+        serveTypeBtn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          const menu = getServeTypeMenu();
+          menu.innerHTML = '';
+          const pills = SERVE_TYPES.map(st => {
+            const p = document.createElement('span');
+            p.className = 'ps-hold-pill';
+            p.dataset.stype = st.code;
+            p.textContent = st.code;
+            if ((ML.serveType || 'JF') === st.code) {
+              p.style.borderColor = 'rgba(251, 191, 36, 0.8)';
+              p.style.color = '#ffffff';
+            }
+            menu.appendChild(p);
+            return p;
+          });
+          const br = serveTypeBtn.getBoundingClientRect();
+          menu.style.left = `${Math.max(90, Math.min(window.innerWidth - 90, br.left + br.width / 2))}px`;
+          menu.style.top = `${Math.max(54, br.top - 8)}px`;
+          void menu.offsetWidth;
+          menu.classList.add('is-open');
+          let chosen = ML.serveType || 'JF';
+          const hit = (cx, cy) => {
+            let mPill = null;
+            for (const p of pills) {
+              const r = p.getBoundingClientRect();
+              if (cx >= r.left - 8 && cx <= r.right + 8 && cy >= r.top - 18 && cy <= r.bottom + 26) { mPill = p; break; }
+            }
+            if (mPill) chosen = mPill.dataset.stype;
+            pills.forEach(p => p.classList.toggle('is-active', p === mPill));
+          };
+          const onMv = (ev) => hit(ev.clientX, ev.clientY);
+          const onUp = () => {
+            window.removeEventListener('pointermove', onMv);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
+            menu.classList.remove('is-open');
+            ML.serveType = chosen;
+            renderMatchCourt();
+            showToast(`Serve type: ${SERVE_TYPES.find(x => x.code === chosen)?.label || chosen}`);
+          };
+          window.addEventListener('pointermove', onMv);
+          window.addEventListener('pointerup', onUp);
+          window.addEventListener('pointercancel', onUp);
+        });
+      }
+
+      // --- New Records Folder Modal ---
+      const nrfModal = document.getElementById('newRecFolderModal');
+      const nrfInput = document.getElementById('nrfNameInput');
+      const closeNrf = () => { if (nrfModal) { nrfModal.classList.add('hidden'); nrfModal.classList.remove('flex'); } };
+      document.getElementById('newRecFolderBtn')?.addEventListener('click', () => {
+        if (!nrfModal) return;
+        nrfInput.value = '';
+        nrfModal.classList.remove('hidden'); nrfModal.classList.add('flex');
+        setTimeout(() => nrfInput.focus(), 40);
+      });
+      document.getElementById('nrfCancelBtn')?.addEventListener('click', closeNrf);
+      document.getElementById('nrfCancelBtn2')?.addEventListener('click', closeNrf);
+      document.getElementById('nrfCreateBtn')?.addEventListener('click', () => {
+        const name = (nrfInput.value || '').trim();
+        if (!name) return;
+        const stacks = getStacks('records');
+        stacks.unshift({ id: 'stk_' + Date.now(), name, itemIds: [] });
+        saveStacks();
+        closeNrf();
+        renderRecordsPage();
+        showToast(`Created folder "${name}"`);
+      });
+
+      // --- Auto-backup badge click ---
+      document.getElementById('recBackupStatus')?.addEventListener('click', () => {
+        const cfg = loadGhCfg();
+        if (cfg.autoSync && isGhReady(cfg)) {
+          ghPushRecords(false).then(ok => { if (ok) markBackupDone('GitHub backup confirmed'); });
+        } else {
+          markBackupDone('Local backup confirmed');
+          showToast('Local backup verified');
+        }
+      });
+
+      function buildComprehensivePdfHtml({ rec, side, fs, setFilterLabel }) {
+        const ss = fs?.[side] || { team: makeEmptyTeamStats(), indv: {}, rotStats: makeEmptyRotStats() };
+        const t = Object.assign(makeEmptyTeamStats(), ss.team || {});
+        const rs = ss.rotStats || makeEmptyRotStats();
+        const roster = (typeof getRecRosterList === 'function' ? getRecRosterList(rec, side) : (side === 'home' ? rec.homeAll : rec.awayAll)) || [];
+        const orig = t.srvOrigins || { Left: 0, Mid: 0, Right: 0 };
+        const oTot = orig.Left + orig.Mid + orig.Right;
+        const st = t.srvTypes || { F: { tot: 0, ace: 0, err: 0 }, JF: { tot: 0, ace: 0, err: 0 }, J: { tot: 0, ace: 0, err: 0 }, H: { tot: 0, ace: 0, err: 0 } };
+        const dist = t.attDist || { frOH: 0, OP: 0, MB: 0, brOH: 0, Dump: 0 };
+        const dIS = t.attDistIS || { frOH: 0, OP: 0, MB: 0, brOH: 0, Dump: 0 };
+        const dOOS = t.attDistOOS || { frOH: 0, OP: 0, MB: 0, brOH: 0, Dump: 0 };
+        const dTot = (dist.frOH || 0) + (dist.OP || 0) + (dist.MB || 0) + (dist.brOH || 0) + (dist.Dump || 0);
+        const oppSide = side === 'home' ? 'away' : 'home';
+        const setFilterMatch = (e) => setFilterLabel === 'Whole Game' || !e.setNum || ('Set ' + e.setNum) === setFilterLabel;
+
+        const srvMissedMap = {};
+        (rec.serveLog || []).filter(e => setFilterMatch(e) && e.outcome === 'ace' && (e.recSide ? e.recSide === side : e.side === oppSide)).forEach(e => {
+          if (e.sq) srvMissedMap[e.sq] = (srvMissedMap[e.sq] || 0) + 1;
+        });
+        const attMissedMap = {};
+        (rec.hitLog || []).filter(e => setFilterMatch(e) && e.outcome === 'kill' && (e.defSide ? e.defSide === side : e.side === oppSide)).forEach(e => {
+          if (e.sq) attMissedMap[e.sq] = (attMissedMap[e.sq] || 0) + 1;
+        });
+
+        const pdf16RateGrid = (title, mapObj, mode = 'attack', sizePx = 156) => {
+          let cells = '';
+          for (let sq = 1; sq <= 16; sq++) {
+            const c = mapObj?.[sq];
+            const tot = c?.tot || 0;
+            const pts = mode === 'serve' ? (c?.ace || 0) : (c?.pts || 0);
+            const rate = tot > 0 ? Math.round((pts / tot) * 100) : null;
+            const bg = tot === 0 ? '#f1f5f9' : rate >= 60 ? '#bbf7d0' : rate >= 35 ? '#bae6fd' : '#fecdd3';
+            const fg = tot === 0 ? '#94a3b8' : '#0f172a';
+            cells += `<div style="background:${bg};color:${fg};display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1">
+              <span style="font-size:7px;opacity:.6;font-weight:700">${sq}</span>
+              <span style="font-size:10px;font-weight:800">${tot > 0 ? rate + '%' : '—'}</span>
+              <span style="font-size:7px;opacity:.8">${tot > 0 ? pts + '/' + tot : '0'}</span>
+            </div>`;
+          }
+          return `<div style="width:${sizePx}px;margin:0 auto">
+            <div style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#334155;text-align:center;margin-bottom:3px">${title}</div>
+            <div style="font-size:7px;font-weight:800;letter-spacing:.2em;text-align:center;color:#475569;margin-bottom:1px">NET</div>
+            <div style="height:2.5px;background:#0f172a;margin:0 -4px 1px"></div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);width:${sizePx}px;height:${sizePx}px;gap:1px;background:#cbd5e1;border:1px solid #cbd5e1">${cells}</div>
+          </div>`;
+        };
+
+        const pdf16CountGrid = (title, countsMap, color = 'rose', sizePx = 156) => {
+          let total = 0; for (let sq = 1; sq <= 16; sq++) total += (countsMap[sq] || 0);
+          let cells = '';
+          for (let sq = 1; sq <= 16; sq++) {
+            const cnt = countsMap[sq] || 0;
+            const share = total > 0 ? Math.round((cnt / total) * 100) : 0;
+            const bg = cnt === 0 ? '#f1f5f9'
+              : color === 'amber' ? (share >= 25 ? '#fcd34d' : share >= 12 ? '#fde68a' : '#fef3c7')
+              : (share >= 25 ? '#fda4af' : share >= 12 ? '#fecdd3' : '#ffe4e6');
+            const fg = cnt === 0 ? '#94a3b8' : '#0f172a';
+            cells += `<div style="background:${bg};color:${fg};display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1">
+              <span style="font-size:7px;opacity:.6;font-weight:700">${sq}</span>
+              <span style="font-size:10px;font-weight:800">${cnt}</span>
+              <span style="font-size:7px;opacity:.8">${cnt > 0 ? share + '%' : '—'}</span>
+            </div>`;
+          }
+          return `<div style="width:${sizePx}px;margin:0 auto">
+            <div style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#334155;text-align:center;margin-bottom:3px">${title} <span style="color:#64748b">(${total})</span></div>
+            <div style="font-size:7px;font-weight:800;letter-spacing:.2em;text-align:center;color:#475569;margin-bottom:1px">NET</div>
+            <div style="height:2.5px;background:#0f172a;margin:0 -4px 1px"></div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);width:${sizePx}px;height:${sizePx}px;gap:1px;background:#cbd5e1;border:1px solid #cbd5e1">${cells}</div>
+          </div>`;
+        };
+
+        const pdfCourtDistSvg = (title, d) => {
+          const tot = (d.frOH || 0) + (d.OP || 0) + (d.MB || 0) + (d.brOH || 0) + (d.Dump || 0);
+          const zs = [
+            { k: 'frOH', l: 'OH',   x: 30,  y: 28 },
+            { k: 'MB',   l: 'MB',   x: 80,  y: 28 },
+            { k: 'OP',   l: 'OP',   x: 130, y: 28 },
+            { k: 'brOH', l: 'Pipe', x: 80,  y: 112 }
+          ];
+          return `<div style="text-align:center">
+            <div style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#334155;margin-bottom:3px">${title} <span style="color:#64748b">(${tot})</span></div>
+            <svg viewBox="0 0 160 160" width="144" height="144" style="display:block;margin:0 auto;overflow:visible">
+              <rect x="0" y="0" width="160" height="160" fill="#e2a569"/>
+              <line x1="0" y1="53" x2="160" y2="53" stroke="#fff" stroke-width="1.5"/>
+              <rect x="0" y="0" width="160" height="160" fill="none" stroke="#94a3b8" stroke-width="1"/>
+              <line x1="-5" y1="0" x2="165" y2="0" stroke="#0f172a" stroke-width="3"/>
+              ${zs.map(z => {
+                const c = d[z.k] || 0;
+                const p = tot > 0 ? Math.round((c / tot) * 100) : 0;
+                return `<text x="${z.x}" y="${z.y - 5}" text-anchor="middle" fill="#0f172a" font-size="8" font-weight="800">${z.l}</text>
+                        <text x="${z.x}" y="${z.y + 9}" text-anchor="middle" fill="#0f172a" font-size="14" font-weight="900">${p}%</text>
+                        <text x="${z.x}" y="${z.y + 19}" text-anchor="middle" fill="#334155" font-size="7.5" font-weight="700">${c}</text>`;
+              }).join('')}
+            </svg>
+          </div>`;
+        };
+
+        const accent = side === 'away' ? '#e11d48' : '#0284c7';
+        const fmtSys = (o) => o && o.tot ? `${o.pts}/${o.tot} (${pct(o.pts, o.tot)} · Eff ${effStr(o)})` : '—';
+        const blkTot = (t.blkPts || 0) + (t.blkTouch || 0) + (t.blkErr || 0);
+        const toList = (rec.timeoutLog || []).filter(x => setFilterLabel === 'Whole Game' || ('Set ' + x.setNum) === setFilterLabel);
+        const posOrder = ['S', 'OH', 'OP', 'MB', 'L', 'SS'];
+        const sortedPlayers = [...roster].sort((a, b) => {
+          const pa = posOrder.indexOf(a.pos || 'OH'), pb = posOrder.indexOf(b.pos || 'OH');
+          if (pa !== pb) return pa - pb;
+          const ra = ss.indv?.[a.id]?.rallies || 0, rb = ss.indv?.[b.id]?.rallies || 0;
+          return (rb - ra) || (Number(a.number) - Number(b.number));
+        });
+
+        const indvCards = sortedPlayers.map(p => {
+          const s = Object.assign(makeEmptyIndvStats(), ss.indv?.[p.id] || {});
+          if (!s.rallies && !s.attTot && !s.srvTot && !s.recTot && !s.digTot && !s.blkPts && !s.blkTouch) return '';
+          const pOrig = s.srvOrigins || { Left: 0, Mid: 0, Right: 0 };
+          const pSt = s.srvTypes || { F: { tot: 0, ace: 0, err: 0 }, JF: { tot: 0, ace: 0, err: 0 }, J: { tot: 0, ace: 0, err: 0 }, H: { tot: 0, ace: 0, err: 0 } };
+          return `<div class="pcard">
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px solid #cbd5e1;padding-bottom:4px;margin-bottom:8px">
+              <div><strong style="font-size:13px">#${p.number} ${p.name || ''}</strong> <span style="font-size:10px;color:#475569;font-weight:700;margin-left:4px">${p.pos || ''}</span></div>
+              <div style="font-size:10px;color:#475569;font-weight:700">${s.rallies || 0} rallies played</div>
+            </div>
+            <div style="display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:10px;align-items:start">
+              <table style="margin:0;font-size:9.5px">
+                <tr><td>Attack</td><td class="num">${s.attPts||0}/${s.attTot||0} (${pct(s.attPts||0,s.attTot||0)}) · E:${s.attErr||0}</td></tr>
+                <tr><td>IS / OOS</td><td class="num">${effStr(s.attIS)} / ${effStr(s.attOOS)}</td></tr>
+                <tr><td>Serve</td><td class="num">${s.srvPts||0}/${s.srvTot||0} (${pct(s.srvPts||0,s.srvTot||0)}) · E:${s.srvErr||0}</td></tr>
+                <tr><td>F / JF / J / H</td><td class="num">${pSt.F?.tot||0} / ${pSt.JF?.tot||0} / ${pSt.J?.tot||0} / ${pSt.H?.tot||0}</td></tr>
+                <tr><td>Origin L/M/R</td><td class="num">${pOrig.Left}/${pOrig.Mid}/${pOrig.Right}</td></tr>
+                <tr><td>Reception</td><td class="num">+${s.recPos||0} =${s.recEq||0} -${s.recNeg||0} *${s.recStar||0} (${s.recTot||0})</td></tr>
+                <tr><td>Block P/T/E</td><td class="num">${s.blkPts||0} / ${s.blkTouch||0} / ${s.blkErr||0}</td></tr>
+                <tr><td>Dig +/=/-</td><td class="num">${s.digPos||0} / ${s.digEq||0} / ${s.digNeg||0} (${s.digTot||0})</td></tr>
+                <tr><td>Sets IS/OOS</td><td class="num">${s.setSetter||0} / ${s.setOOS||0}</td></tr>
+              </table>
+              ${pdf16RateGrid('Attack', s.attSq || {}, 'attack', 112)}
+              ${pdf16RateGrid('Serve', s.srvSq || {}, 'serve', 112)}
+            </div>
+          </div>`;
+        }).filter(Boolean).join('');
+
+        return `<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>${rec.name} — Full Match Report</title><style>
+          body{font-family:Inter,system-ui,-apple-system,sans-serif;color:#0f172a;padding:24px;max-width:960px;margin:0 auto;font-size:11px}
+          h1{margin:0 0 3px;font-size:21px;letter-spacing:-0.01em}
+          .meta{color:#475569;font-size:11px;margin-bottom:14px;border-bottom:2px solid ${accent};padding-bottom:8px}
+          .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+          .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+          .card{border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px}
+          .card h3{margin:0 0 5px;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:${accent}}
+          h2.sec{margin:16px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#0f172a;border-bottom:1px solid #cbd5e1;padding-bottom:3px}
+          table{width:100%;border-collapse:collapse;font-size:10px;margin-bottom:10px}
+          th,td{border-bottom:1px solid #e2e8f0;padding:3px 5px;text-align:left}
+          th{color:#475569;font-size:9px;text-transform:uppercase;background:#f8fafc}
+          .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+          .pcard{border:1px solid #cbd5e1;border-radius:8px;padding:9px 11px;margin-bottom:10px;page-break-inside:avoid;break-inside:avoid}
+          .pb{page-break-before:always;break-before:page}
+          @media print{body{padding:10px}}
+        </style></head><body>
+          <h1>${rec.name} <span style="color:${accent};font-size:14px;vertical-align:middle">(${side.toUpperCase()})</span></h1>
+          <div class="meta">${rec.date || ''} · Sets ${rec.setsHome || 0}–${rec.setsAway || 0} (${(rec.setScores || []).join(', ') || '—'}) · Scope: <strong>${setFilterLabel}</strong> · Generated by LIVELOGGER</div>
+
+          <h2 class="sec">Team Statistics</h2>
+          <div class="grid3">
+            <div class="card"><h3>Attack</h3><table>
+              <tr><td>Attempts</td><td class="num">${t.attTot||0}</td></tr>
+              <tr><td>Kills (Pts)</td><td class="num">${t.attPts||0} (${pct(t.attPts||0,t.attTot||0)})</td></tr>
+              <tr><td>Errors</td><td class="num">${t.attErr||0}</td></tr>
+              <tr><td>In-System</td><td class="num">${fmtSys(t.attIS)}</td></tr>
+              <tr><td>Out-of-System</td><td class="num">${fmtSys(t.attOOS)}</td></tr>
+            </table></div>
+            <div class="card"><h3>Serve</h3><table>
+              <tr><td>Attempts</td><td class="num">${t.srvTot||0}</td></tr>
+              <tr><td>Aces / Errors</td><td class="num">${t.srvPts||0} (${pct(t.srvPts||0,t.srvTot||0)}) / ${t.srvErr||0}</td></tr>
+              <tr><td>Origin L / M / R</td><td class="num">${orig.Left} / ${orig.Mid} / ${orig.Right} (${pct(orig.Left,oTot)}/${pct(orig.Mid,oTot)}/${pct(orig.Right,oTot)})</td></tr>
+              <tr><td>F / JF / J / H</td><td class="num">${st.F?.tot||0} / ${st.JF?.tot||0} / ${st.J?.tot||0} / ${st.H?.tot||0}</td></tr>
+              <tr><td>Aces (F/JF/J/H)</td><td class="num">${st.F?.ace||0} / ${st.JF?.ace||0} / ${st.J?.ace||0} / ${st.H?.ace||0}</td></tr>
+            </table></div>
+            <div class="card"><h3>Reception</h3><table>
+              <tr><td>Total</td><td class="num">${t.recTot||0}</td></tr>
+              <tr><td>+ve (Good)</td><td class="num">${t.recPos||0} (${pct(t.recPos||0,t.recTot||0)})</td></tr>
+              <tr><td>=ve (OK)</td><td class="num">${t.recEq||0} (${pct(t.recEq||0,t.recTot||0)})</td></tr>
+              <tr><td>-ve (Poor)</td><td class="num">${t.recNeg||0} (${pct(t.recNeg||0,t.recTot||0)})</td></tr>
+              <tr><td>*-ve (Error)</td><td class="num">${t.recStar||0} (${pct(t.recStar||0,t.recTot||0)})</td></tr>
+            </table></div>
+            <div class="card"><h3>Block</h3><table>
+              <tr><td>Total Attempts</td><td class="num">${blkTot}</td></tr>
+              <tr><td>Block Pts (Kill)</td><td class="num">${t.blkPts||0}</td></tr>
+              <tr><td>Soft Touches</td><td class="num">${t.blkTouch||0}</td></tr>
+              <tr><td>Block Errors</td><td class="num">${t.blkErr||0}</td></tr>
+            </table></div>
+            <div class="card"><h3>Dig Attempts</h3><table>
+              <tr><td>Total</td><td class="num">${t.digTot||0}</td></tr>
+              <tr><td>+ve (to Setter)</td><td class="num">${t.digPos||0} (${pct(t.digPos||0,t.digTot||0)})</td></tr>
+              <tr><td>=ve (OOS)</td><td class="num">${t.digEq||0} (${pct(t.digEq||0,t.digTot||0)})</td></tr>
+              <tr><td>-ve (Lost/Out)</td><td class="num">${t.digNeg||0} (${pct(t.digNeg||0,t.digTot||0)})</td></tr>
+            </table></div>
+            <div class="card"><h3>Set Distribution (${dTot})</h3><table>
+              <tr><td>OH / OP</td><td class="num">${dist.frOH||0} (${pct(dist.frOH||0,dTot)}) / ${dist.OP||0} (${pct(dist.OP||0,dTot)})</td></tr>
+              <tr><td>MB / Pipe</td><td class="num">${dist.MB||0} (${pct(dist.MB||0,dTot)}) / ${dist.brOH||0} (${pct(dist.brOH||0,dTot)})</td></tr>
+              <tr><td>Dump</td><td class="num">${dist.Dump||0} (${pct(dist.Dump||0,dTot)})</td></tr>
+              <tr><td>Sets IS / OOS</td><td class="num">${t.setSetter||0} / ${t.setOOS||0}</td></tr>
+            </table></div>
+          </div>
+
+          <h2 class="sec">Rotation Sideout % & Break Point %</h2>
+          <table><thead><tr><th>Rot</th><th class="num">SO Won/Opp</th><th class="num">SO %</th><th class="num">BP Won/Opp</th><th class="num">BP %</th><th class="num">Serves</th><th class="num">Pts Lost</th><th class="num">Aces Allw</th><th class="num">Kills Allw</th></tr></thead><tbody>
+          ${['S1','S6','S5','S4','S3','S2'].map(r => {
+            const x = rs[r] || {};
+            const ac = (rec.serveLog || []).filter(e => setFilterMatch(e) && e.outcome === 'ace' && e.recSide === side && e.recRot === r).length;
+            const kl = (rec.hitLog || []).filter(e => setFilterMatch(e) && e.outcome === 'kill' && e.defSide === side && e.defRot === r).length;
+            return `<tr><td><strong>${r}</strong></td><td class="num">${x.soWon||0}/${x.soTot||0}</td><td class="num"><strong>${pct(x.soWon||0,x.soTot||0)}</strong></td><td class="num">${x.bpWon||0}/${x.bpTot||0}</td><td class="num"><strong>${pct(x.bpWon||0,x.bpTot||0)}</strong></td><td class="num">${x.srvTot||0}</td><td class="num">${x.ptsLost||0}</td><td class="num">${ac}</td><td class="num">${kl}</td></tr>`;
+          }).join('')}
+          </tbody></table>
+
+          ${toList.length ? `<h2 class="sec">Timeouts</h2><table><thead><tr><th>Set</th><th>Side</th><th class="num">Score</th><th>Rotations (H/A)</th></tr></thead><tbody>${toList.map(x => `<tr><td>Set ${x.setNum}</td><td>${x.side.toUpperCase()}</td><td class="num">${x.scoreHome}–${x.scoreAway}</td><td>${x.rotHome}/${x.rotAway}</td></tr>`).join('')}</tbody></table>` : ''}
+
+          <h2 class="sec pb">Court Maps (16-Grid) & Set Distribution</h2>
+          <div class="grid4" style="margin-bottom:18px">
+            ${pdf16RateGrid('Attack Landing', t.attSq || {}, 'attack', 160)}
+            ${pdf16RateGrid('Serve Landing', t.srvSq || {}, 'serve', 160)}
+            ${pdf16CountGrid('Unreceived Serves', srvMissedMap, 'rose', 160)}
+            ${pdf16CountGrid('Unreceived Attacks', attMissedMap, 'amber', 160)}
+          </div>
+          <div class="grid3">
+            ${pdfCourtDistSvg('Set Dist · All', dist)}
+            ${pdfCourtDistSvg('Set Dist · In-System', dIS)}
+            ${pdfCourtDistSvg('Set Dist · OOS', dOOS)}
+          </div>
+
+          <h2 class="sec pb">Individual Player Box Score</h2>
+          <table><thead><tr><th>Player</th><th>Pos</th><th class="num">Ral</th><th class="num">Att</th><th class="num">Kill</th><th class="num">Err</th><th class="num">K%</th><th class="num">IS Eff</th><th class="num">OOS Eff</th><th class="num">Ace</th><th class="num">Srv</th><th class="num">SE</th><th class="num">Rec</th><th class="num">R+%</th><th class="num">BlkP/T/E</th><th class="num">Dig</th><th class="num">D+%</th><th class="num">Set</th></tr></thead><tbody>
+          ${sortedPlayers.map(p => {
+            const s = Object.assign(makeEmptyIndvStats(), ss.indv?.[p.id] || {});
+            return `<tr><td><strong>#${p.number}</strong> ${p.name||''}</td><td>${p.pos||''}</td><td class="num">${s.rallies||0}</td><td class="num">${s.attTot||0}</td><td class="num">${s.attPts||0}</td><td class="num">${s.attErr||0}</td><td class="num">${pct(s.attPts||0,s.attTot||0)}</td><td class="num">${effStr(s.attIS)}</td><td class="num">${effStr(s.attOOS)}</td><td class="num">${s.srvPts||0}</td><td class="num">${s.srvTot||0}</td><td class="num">${s.srvErr||0}</td><td class="num">${s.recTot||0}</td><td class="num">${pct(s.recPos||0,s.recTot||0)}</td><td class="num">${s.blkPts||0}/${s.blkTouch||0}/${s.blkErr||0}</td><td class="num">${s.digTot||0}</td><td class="num">${pct(s.digPos||0,s.digTot||0)}</td><td class="num">${(s.setSetter||0)+(s.setOOS||0)}</td></tr>`;
+          }).join('')}
+          </tbody></table>
+
+          <h2 class="sec">Individual Player Profiles & Landing Maps</h2>
+          ${indvCards || '<p style="color:#64748b;font-size:11px">No individual stats recorded.</p>'}
+
+          <script>window.onload=()=>window.print();<\/script>
+        </body></html>`;
+      }
+      // --- PDF Match Report Export ---
+      document.getElementById('recExportPdfBtn')?.addEventListener('click', () => {
+        const rec = curRecObj;
+        if (!rec) return;
+        const win = window.open('', '_blank');
+        if (!win) { showToast('Allow popups to export PDF report'); return; }
+        const fs = getRecordStatsForFilter(rec, curRecSetFilter);
+        const setFilterLabel = curRecSetFilter === 'ALL' ? 'Whole Game' : 'Set ' + curRecSetFilter;
+        win.document.write(buildComprehensivePdfHtml({ rec, side: curRecSide, fs, setFilterLabel }));
+        win.document.close();
+      });
+
+      // Mark backup done on JSON export too
       document.getElementById('exportRecordsBtn')?.addEventListener('click', () => {
         const blob = new Blob([JSON.stringify({ updatedAt: new Date().toISOString(), matches: loadRecords() }, null, 2)], { type: 'application/json' });
         const a = document.createElement('a');
@@ -9644,7 +10501,8 @@
         a.download = `livelogger_matches_${new Date().toISOString().slice(0,10)}.json`;
         a.click();
         URL.revokeObjectURL(a.href);
-        showToast('Exported matches JSON');
+        markBackupDone('JSON export confirmed');
+        showToast('Exported matches JSON & updated backup status');
       });
 
       function setGhScopeUI(scope) {
@@ -10467,7 +11325,7 @@
       // 1. Desktop-only pointer-tracked radial sheen (--mx, --my)
       function initDesktopSheen() {
         if (!canHover() || reduced()) return;
-        const selector = '.home-tile, .stack-front-card, #editorFormationList > div, #rostersGrid > div, #recordsList > div';
+        const selector = '.home-tile, .stack-front-card, #editorFormationList > div:not(.col-span-full):not(.empty-state-msg), #rostersGrid > div:not(.col-span-full):not(.empty-state-msg), #recordsList > div:not(.col-span-full):not(.empty-state-msg)';
         let rafId = null;
         let activeEl = null;
         let lastEvent = null;
