@@ -1042,6 +1042,25 @@
       user-select: none;
       touch-action: none;
     }
+    .rec-player-circle {
+      transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 150ms ease, border-color 150ms ease;
+    }
+    .rec-player-circle:hover {
+      transform: translateY(-2px) scale(1.05);
+    }
+    .rec-player-circle:active {
+      transform: scale(0.96);
+    }
+    .rec-rot-row {
+      transition: background 120ms ease, border-color 120ms ease;
+      cursor: pointer;
+    }
+    .rec-rot-row:hover {
+      background: rgba(51, 65, 85, 0.55);
+    }
+    .rec-rot-row.is-selected {
+      background: rgba(16, 185, 129, 0.16);
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -2047,7 +2066,95 @@
   </div>
 
   <!-- TOAST -->
-  <div id="toast" class="fixed bottom-4 right-4 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 bg-slate-900 text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+    <!-- ENDGAME SAVE MODAL -->
+  <div id="endgameSaveModal" class="hidden fixed inset-0 z-[10010] bg-slate-950/80 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl p-5 flex flex-col gap-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="text-base font-extrabold text-white">End Match & Save</h3>
+          <p id="egMatchMeta" class="text-xs text-slate-400 mt-0.5 tabular-nums"></p>
+        </div>
+        <button type="button" id="egCancelBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition" title="Cancel">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="egScoreSummary" class="bg-slate-950/70 border border-slate-800 rounded-xl px-4 py-3 flex items-center justify-center gap-6 tabular-nums"></div>
+      <div class="text-xs text-slate-300 font-semibold text-center leading-relaxed">
+        Save the opponent's (Away) statistics too?
+      </div>
+      <div class="flex flex-col gap-2">
+        <button type="button" id="egSaveBothBtn" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition flex items-center justify-center gap-2">
+          <i data-lucide="users" class="w-3.5 h-3.5"></i>
+          <span>Save Both Sides (Home & Away)</span>
+        </button>
+        <button type="button" id="egSaveHomeBtn" class="w-full py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold transition flex items-center justify-center gap-2">
+          <i data-lucide="user" class="w-3.5 h-3.5"></i>
+          <span>Save Home Only</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RECORD SIDE PICKER MODAL (shown when savedAway is true) -->
+  <div id="recSidePickerModal" class="hidden fixed inset-0 z-[10015] bg-slate-950/80 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl p-5 flex flex-col gap-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 id="recPickTitle" class="text-base font-extrabold text-white">Choose Side</h3>
+          <p id="recPickMeta" class="text-xs text-slate-400 mt-0.5 tabular-nums"></p>
+        </div>
+        <button type="button" id="recPickCloseBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition" title="Close">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="text-xs text-slate-300 font-semibold text-center">
+        Which side's stats would you like to view?
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" id="recPickHomeBtn" class="py-4 px-3 rounded-xl bg-sky-600/20 hover:bg-sky-600/35 border border-sky-400/50 text-sky-200 flex flex-col items-center gap-1.5 transition">
+          <span class="w-9 h-9 rounded-full bg-sky-600 text-white font-extrabold text-xs flex items-center justify-center">H</span>
+          <span class="text-xs font-extrabold text-white">HOME</span>
+        </button>
+        <button type="button" id="recPickAwayBtn" class="py-4 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 border border-rose-400/50 text-rose-200 flex flex-col items-center gap-1.5 transition">
+          <span class="w-9 h-9 rounded-full bg-rose-600 text-white font-extrabold text-xs flex items-center justify-center">A</span>
+          <span class="text-xs font-extrabold text-white">AWAY</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RECORD DETAIL VIEW MODAL -->
+  <div id="recordDetailModal" class="hidden fixed inset-0 z-[10020] bg-slate-950/92 backdrop-blur-md flex-col">
+    <div id="recDetailHeaderBar" class="shrink-0 bg-slate-900/95 border-b border-slate-800 px-3 sm:px-5 py-3 flex flex-col gap-2.5 transition-colors">
+      <div class="flex items-center justify-between gap-2 max-w-6xl w-full mx-auto">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button type="button" id="recDetailBackBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1 shrink-0 transition">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Records</span>
+          </button>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h3 id="recDetailTitle" class="text-sm sm:text-base font-extrabold text-white truncate"></h3>
+              <span id="recDetailStatus" class="px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0"></span>
+            </div>
+            <div id="recDetailSub" class="text-[11px] text-slate-400 tabular-nums truncate"></div>
+          </div>
+        </div>
+        <div id="recDetailSideWrap" class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 shrink-0"></div>
+      </div>
+      <!-- Internal Record Tabs (NOT in global app header) -->
+      <div class="flex items-center gap-1.5 overflow-x-auto max-w-6xl w-full mx-auto pb-0.5">
+        <button type="button" data-rec-tab="tables" class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition">Tables</button>
+        <button type="button" data-rec-tab="maps" class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition">Maps</button>
+        <button type="button" data-rec-tab="individual" class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition">Individual</button>
+      </div>
+    </div>
+    <div id="recordDetailBody" class="flex-1 overflow-y-auto px-3 sm:px-5 py-4">
+      <div class="max-w-6xl w-full mx-auto flex flex-col gap-4" id="recordDetailContent"></div>
+    </div>
+  </div>
+
+<div id="toast" class="fixed bottom-4 right-4 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 bg-slate-900 text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
     <span id="toastText">Saved</span>
   </div>
 
@@ -5098,9 +5205,25 @@
           srvOrigins: { Left: 0, Mid: 0, Right: 0 },
           srvSq: {},
           recTot: 0, recPos: 0, recEq: 0, recNeg: 0, recStar: 0,
-          blkPts: 0, digTot: 0, digPos: 0, digEq: 0, digNeg: 0, teamErr: 0,
+          blkPts: 0, blkTouch: 0, blkErr: 0, digTot: 0, digPos: 0, digEq: 0, digNeg: 0, teamErr: 0,
           setSetter: 0, setOOS: 0
         };
+      }
+
+      function makeEmptyRotStats() {
+        const out = {};
+        ['S1', 'S6', 'S5', 'S4', 'S3', 'S2'].forEach(r => {
+          out[r] = { soTot: 0, soWon: 0, ptsLost: 0, srvTot: 0 };
+        });
+        return out;
+      }
+
+      function ensureRotStats(sideStats) {
+        if (!sideStats.rotStats) sideStats.rotStats = makeEmptyRotStats();
+        ['S1', 'S6', 'S5', 'S4', 'S3', 'S2'].forEach(r => {
+          if (!sideStats.rotStats[r]) sideStats.rotStats[r] = { soTot: 0, soWon: 0, ptsLost: 0, srvTot: 0 };
+        });
+        return sideStats.rotStats;
       }
 
       function makeEmptyIndvStats() {
@@ -5113,7 +5236,8 @@
           srvOrigins: { Left: 0, Mid: 0, Right: 0 },
           srvSq: {},
           recTot: 0, recPos: 0, recEq: 0, recNeg: 0, recStar: 0,
-          blkPts: 0, digTot: 0, digPos: 0, digEq: 0, digNeg: 0, setSetter: 0, setOOS: 0
+          blkPts: 0, blkTouch: 0, blkErr: 0, digTot: 0, digPos: 0, digEq: 0, digNeg: 0,
+          setSetter: 0, setOOS: 0, rallies: 0
         };
       }
 
@@ -5184,8 +5308,8 @@
         quickPosTarget: null,
         faultMode: null, // fault string when picking offending player
         stats: {
-          home: { team: makeEmptyTeamStats(), indv: {} },
-          away: { team: makeEmptyTeamStats(), indv: {} }
+          home: { team: makeEmptyTeamStats(), indv: {}, rotStats: makeEmptyRotStats() },
+          away: { team: makeEmptyTeamStats(), indv: {}, rotStats: makeEmptyRotStats() }
         },
         log: [],
         history: [],
@@ -6240,8 +6364,29 @@
           ML.lastDig.graded = true;
         }
         const prevServing = ML.serving;
+        const recSide = prevServing === 'home' ? 'away' : 'home';
+        const loser = winner === 'home' ? 'away' : 'home';
+        // Track rallies played per player on court before rotating
+        ['home', 'away'].forEach(sd => {
+          getCourtPlayers(sd).forEach(cp => {
+            if (cp?.player?.id) {
+              const pi = getIndv(sd, cp.player.id);
+              pi.rallies = (pi.rallies || 0) + 1;
+            }
+          });
+        });
+        // Track rotation sideout % and points lost BEFORE rotating
+        const recRot = recSide === 'home' ? ML.homeRot : ML.awayRot;
+        const recRS = ensureRotStats(ML.stats[recSide])[recRot];
+        if (recRS) {
+          recRS.soTot = (recRS.soTot || 0) + 1;
+          if (winner === recSide) recRS.soWon = (recRS.soWon || 0) + 1;
+        }
+        const loserRot = loser === 'home' ? ML.homeRot : ML.awayRot;
+        const loserRS = ensureRotStats(ML.stats[loser])[loserRot];
+        if (loserRS) loserRS.ptsLost = (loserRS.ptsLost || 0) + 1;
+
         if (!ML.pointReasonAllocated) {
-          const loser = winner === 'home' ? 'away' : 'home';
           ML.stats[loser].team.teamErr++;
         }
         ML.pointReasonAllocated = false;
@@ -6273,7 +6418,7 @@
           if (ML.setsHome < 3 && ML.setsAway < 3) {
             setTimeout(() => openPreSetModal(), 700);
           } else {
-            saveMatchRecord();
+            setTimeout(() => openEndgameSaveModal(), 450);
           }
           return;
         }
@@ -6520,31 +6665,87 @@
         }
       }
 
-      function saveMatchRecord(isLiveSet = false) {
+      function saveMatchRecord(isLiveSet = false, opts = {}) {
         if (!ML.recordId) ML.recordId = 'rec_' + Date.now();
+        const saveAway = opts.saveAway !== undefined ? !!opts.saveAway : true;
         const recs = loadRecords();
-        const scores = isLiveSet ? [...ML.setScores] : [...ML.setScores, `${ML.scoreHome}-${ML.scoreAway}`];
+        const hasPendingScore = !isLiveSet && (ML.scoreHome > 0 || ML.scoreAway > 0);
+        const alreadyCounted = ML.setScores.length > 0 && ML.setScores[ML.setScores.length - 1] === `${ML.scoreHome}-${ML.scoreAway}` && (ML.setsHome + ML.setsAway === ML.setScores.length);
+        const scores = isLiveSet
+          ? [...ML.setScores]
+          : (hasPendingScore && !alreadyCounted ? [...ML.setScores, `${ML.scoreHome}-${ML.scoreAway}`] : [...ML.setScores]);
+        ensureRotStats(ML.stats.home);
+        ensureRotStats(ML.stats.away);
+        const statsCopy = {
+          home: JSON.parse(JSON.stringify(ML.stats.home)),
+          away: saveAway ? JSON.parse(JSON.stringify(ML.stats.away)) : { team: makeEmptyTeamStats(), indv: {}, rotStats: makeEmptyRotStats() }
+        };
         const entry = {
           id: ML.recordId,
           updatedTs: Date.now(),
           name: ML.name,
           date: new Date().toLocaleDateString(),
           status: isLiveSet ? `Live (Set ${ML.setNum})` : 'Final',
+          savedAway: saveAway,
           setsHome: ML.setsHome,
           setsAway: ML.setsAway,
           setScores: scores.filter(Boolean),
-          stats: JSON.parse(JSON.stringify(ML.stats)),
-          serveLog: ML.serveLog || [],
-          hitLog: ML.hitLog || []
+          homeAll: JSON.parse(JSON.stringify(ML.homeAll || [])),
+          awayAll: saveAway ? JSON.parse(JSON.stringify(ML.awayAll || [])) : [],
+          stats: statsCopy,
+          serveLog: saveAway ? JSON.parse(JSON.stringify(ML.serveLog || [])) : (ML.serveLog || []).filter(e => e.side === 'home' || e.recSide === 'home'),
+          hitLog: saveAway ? JSON.parse(JSON.stringify(ML.hitLog || [])) : (ML.hitLog || []).filter(e => e.side === 'home' || e.defSide === 'home')
         };
         const idx = recs.findIndex(r => r.id === entry.id);
         if (idx >= 0) recs[idx] = entry;
         else recs.unshift(entry);
         saveRecords(recs);
-        showToast(isLiveSet ? `Saved Set ${ML.setNum - 1} snapshot` : `Saved "${ML.name}" to Records`);
+        showToast(isLiveSet ? `Saved Set ${ML.setNum - 1} snapshot` : `Saved "${ML.name}" (${saveAway ? 'Home & Away' : 'Home only'})`);
         const cfg = loadGhCfg();
         if (cfg.autoSync && isGhReady(cfg)) ghPushRecords(true);
       }
+
+      function openEndgameSaveModal() {
+        const m = document.getElementById('endgameSaveModal');
+        if (!m) { saveMatchRecord(false, { saveAway: true }); ML.isActive = false; switchTab('records'); return; }
+        const scores = [...ML.setScores];
+        if (ML.scoreHome > 0 || ML.scoreAway > 0) {
+          const curStr = `${ML.scoreHome}-${ML.scoreAway}`;
+          if (!(scores.length > 0 && scores[scores.length - 1] === curStr && (ML.setsHome + ML.setsAway === scores.length))) {
+            scores.push(curStr);
+          }
+        }
+        document.getElementById('egMatchMeta').textContent = `${ML.name} · ${scores.join(', ') || 'No scores yet'}`;
+        document.getElementById('egScoreSummary').innerHTML = `
+          <div class="flex flex-col items-center">
+            <span class="text-[9px] font-bold uppercase tracking-wider text-sky-400">Home</span>
+            <span class="text-3xl font-extrabold text-white leading-tight">${ML.setsHome}</span>
+          </div>
+          <span class="text-slate-600 font-extrabold text-xl">–</span>
+          <div class="flex flex-col items-center">
+            <span class="text-[9px] font-bold uppercase tracking-wider text-rose-400">Away</span>
+            <span class="text-3xl font-extrabold text-white leading-tight">${ML.setsAway}</span>
+          </div>`;
+        m.classList.remove('hidden'); m.classList.add('flex');
+        if (window.lucide) lucide.createIcons();
+      }
+      function closeEndgameSaveModal() {
+        const m = document.getElementById('endgameSaveModal');
+        if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+      }
+      document.getElementById('egCancelBtn')?.addEventListener('click', closeEndgameSaveModal);
+      document.getElementById('egSaveHomeBtn')?.addEventListener('click', () => {
+        closeEndgameSaveModal();
+        saveMatchRecord(false, { saveAway: false });
+        ML.isActive = false;
+        switchTab('records');
+      });
+      document.getElementById('egSaveBothBtn')?.addEventListener('click', () => {
+        closeEndgameSaveModal();
+        saveMatchRecord(false, { saveAway: true });
+        ML.isActive = false;
+        switchTab('records');
+      });
 
       function updateMLStatus(text) {
         const el = document.getElementById('mlStatusText');
@@ -7281,7 +7482,12 @@
             if (outcome === 'err') si.srvSq[sq].err++;
           }
         }
-        ML.serveLog.push({ side: srvSide, playerNum: srvPlayer?.number || '?', originZone, originX: ML.serverX, sq, outcome, recGrade });
+        const srvRot = srvSide === 'home' ? ML.homeRot : ML.awayRot;
+        const recSideForLog = srvSide === 'home' ? 'away' : 'home';
+        const recRotForLog = recSideForLog === 'home' ? ML.homeRot : ML.awayRot;
+        const srvRS = ensureRotStats(ML.stats[srvSide])[srvRot];
+        if (srvRS) srvRS.srvTot = (srvRS.srvTot || 0) + 1;
+        ML.serveLog.push({ side: srvSide, srvRot, recSide: recSideForLog, recRot: recRotForLog, playerNum: srvPlayer?.number || '?', originZone, originX: ML.serverX, sq, outcome, recGrade });
       }
 
       function detectAttackTarget(pt, attSide) {
@@ -7407,6 +7613,14 @@
           di[bc.sysKey].tot++;
           bumpSq(di.attSq, sq || bc.origSq, 'dug');
         }
+        // Track soft block touch on defending side
+        if (bc.kind === 'soft') {
+          ML.stats[bc.defSide].team.blkTouch = (ML.stats[bc.defSide].team.blkTouch || 0) + 1;
+          if (bc.defBlockerId) {
+            const bi = getIndv(bc.defSide, bc.defBlockerId);
+            bi.blkTouch = (bi.blkTouch || 0) + 1;
+          }
+        }
         // Record 1st dig / cover touch on digging side
         ML.stats[digSide].team.digTot = (ML.stats[digSide].team.digTot || 0) + 1;
         if (diggerCp) {
@@ -7438,6 +7652,11 @@
         ML.lastSetSystem = bc.setSystem || ML.lastSetSystem;
         ML.lastAttackType = bc.attDistKey || ML.lastAttackType;
         if (bc.kind === 'soft') {
+          ML.stats[bc.defSide].team.blkTouch = (ML.stats[bc.defSide].team.blkTouch || 0) + 1;
+          if (bc.defBlockerId) {
+            const bi = getIndv(bc.defSide, bc.defBlockerId);
+            bi.blkTouch = (bi.blkTouch || 0) + 1;
+          }
           logAttackOutcome(bc.attSide, bc.attPl, 'kill', sq || bc.origSq);
         } else {
           ML.stats[bc.defSide].team.blkPts++;
@@ -7460,7 +7679,9 @@
           ind[sysKey].tot++;
           bumpSq(ind.attSq, sq, outcome);
         }
-        if (sq) ML.hitLog.push({ side: attSide, sq, outcome, player: attPl?.number || '?', sys: ML.lastSetSystem });
+        const defSideForLog = attSide === 'home' ? 'away' : 'home';
+        const defRotForLog = defSideForLog === 'home' ? ML.homeRot : ML.awayRot;
+        if (sq) ML.hitLog.push({ side: attSide, defSide: defSideForLog, defRot: defRotForLog, sq, outcome, player: attPl?.number || '?', sys: ML.lastSetSystem });
 
         if (outcome === 'kill') {
           t.attPts++;
@@ -7567,8 +7788,17 @@
                 if (!cur) return;
                 if (ML.faultMode) {
                   const opp = cur.side === 'home' ? 'away' : 'home';
-                  ML.stats[cur.side].team.teamErr++; ML.pointReasonAllocated = true;
                   const f = ML.faultMode;
+                  if (f === 'Back-Row Block') {
+                    ML.stats[cur.side].team.blkErr = (ML.stats[cur.side].team.blkErr || 0) + 1;
+                    if (cur.player?.id) {
+                      const bi = getIndv(cur.side, cur.player.id);
+                      bi.blkErr = (bi.blkErr || 0) + 1;
+                    }
+                  } else {
+                    ML.stats[cur.side].team.teamErr++;
+                  }
+                  ML.pointReasonAllocated = true;
                   ML.faultMode = null;
                   document.getElementById('mlFaultBanner').classList.add('hidden');
                   awardMatchPoint(opp, `${f} (#${cur.player.number} ${cur.side.toUpperCase()})`);
@@ -8419,25 +8649,27 @@
         return `${val >= 0 ? '+' : ''}${val}%`;
       }
       function render16Grid(mapObj, mode = 'attack') {
-        let html = '<div class="grid grid-cols-4 gap-1 bg-slate-900 p-2 rounded-xl border border-slate-800">';
+        let html = '<div class="w-full max-w-[320px] mx-auto flex flex-col">';
+        html += '<div class="w-full h-[3px] bg-white mb-[1px]"></div>';
+        html += '<div class="grid grid-cols-4 grid-rows-4 aspect-square w-full gap-px bg-slate-950/70">';
         for (let sq = 1; sq <= 16; sq++) {
           const c = mapObj?.[sq];
           const tot = c?.tot || 0;
           const pts = mode === 'serve' ? (c?.ace || 0) : (c?.pts || 0);
           const rate = tot > 0 ? Math.round((pts / tot) * 100) : null;
-          let bg = 'bg-slate-800/70 text-slate-500';
+          let bg = 'bg-slate-800/80 text-slate-500';
           if (tot > 0) {
-            if (rate >= 60) bg = 'bg-emerald-600/70 text-white border-emerald-400/50';
-            else if (rate >= 35) bg = 'bg-sky-600/65 text-white border-sky-400/50';
-            else bg = 'bg-rose-600/55 text-white border-rose-400/50';
+            if (rate >= 60) bg = 'bg-emerald-600/80 text-white';
+            else if (rate >= 35) bg = 'bg-sky-600/75 text-white';
+            else bg = 'bg-rose-600/65 text-white';
           }
-          html += `<div class="rounded-lg border border-slate-700/60 p-1.5 flex flex-col items-center justify-center min-h-[46px] ${bg}">
-            <span class="text-[9px] font-bold opacity-75">Sq ${sq}</span>
-            <span class="text-xs font-extrabold tabular-nums">${tot > 0 ? rate + '%' : '—'}</span>
-            <span class="text-[9px] opacity-85 tabular-nums">${tot > 0 ? `${pts}/${tot}` : '0'}</span>
+          html += `<div class="flex flex-col items-center justify-center ${bg}">
+            <span class="text-[8px] font-bold opacity-65">${sq}</span>
+            <span class="text-xs font-extrabold tabular-nums leading-tight">${tot > 0 ? rate + '%' : '—'}</span>
+            <span class="text-[8px] opacity-80 tabular-nums">${tot > 0 ? `${pts}/${tot}` : '0'}</span>
           </div>`;
         }
-        html += '</div>';
+        html += '</div></div>';
         return html;
       }
       function buildSetDistBar(dist, accentLabel, accentClass) {
@@ -8502,34 +8734,33 @@
       }
 
       function buildCourtSetDiagram(dist, label, accentColor) {
-        const total = (dist.frOH || 0) + (dist.OP || 0) + (dist.MB || 0) + (dist.brOH || 0);
-        const pctVal = (k) => total > 0 ? Math.round(((dist[k] || 0) / total) * 100) : 0;
-        const nodes = [
-          { k: 'frOH', name: 'Fr OH', x: 42,  y: 48,  color: '#38bdf8' },
-          { k: 'MB',   name: 'MB',    x: 100, y: 48,  color: '#fbbf24' },
-          { k: 'OP',   name: 'OP',    x: 158, y: 48,  color: '#fb7185' },
-          { k: 'brOH', name: 'Bk OH', x: 100, y: 118, color: '#a855f7' }
+        const zones = [
+          { key: 'frOH', label: 'OH (L)', x: 34,  y: 44,  col: '#e0f2fe' },
+          { key: 'MB',   label: 'MB',     x: 100, y: 44,  col: '#fef3c7' },
+          { key: 'OP',   label: 'OP (R)', x: 166, y: 44,  col: '#ffe4e6' },
+          { key: 'brOH', label: 'Pipe',   x: 100, y: 140, col: '#f3e8ff' }
         ];
-        const boxes = nodes.map(n => {
-          const cnt = dist[n.k] || 0;
-          const p = pctVal(n.k);
-          const w = 52, h = 38;
-          return `<g transform="translate(${n.x},${n.y})">
-            <rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" rx="7" fill="${cnt > 0 ? n.color : 'rgba(15,23,42,0.78)'}" stroke="${cnt > 0 ? '#ffffff' : n.color}" stroke-width="${cnt > 0 ? '2' : '1.4'}" />
-            <text y="-6" text-anchor="middle" dominant-baseline="central" fill="${cnt > 0 ? '#0f172a' : '#f8fafc'}" font-size="12" font-weight="800">${total > 0 ? p + '%' : '0%'}</text>
-            <text y="9" text-anchor="middle" dominant-baseline="central" fill="${cnt > 0 ? '#0f172a' : '#cbd5e1'}" font-size="8.5" font-weight="700">${n.name}</text>
+        const total = (dist.frOH || 0) + (dist.OP || 0) + (dist.MB || 0) + (dist.brOH || 0) + (dist.Dump || 0);
+        const labelsSvg = zones.map(z => {
+          const cnt = dist[z.key] || 0;
+          const p = total > 0 ? Math.round((cnt / total) * 100) : 0;
+          return `<g style="filter: drop-shadow(0 1px 2px rgba(15,23,42,0.75));">
+            <text x="${z.x}" y="${z.y - 6}" text-anchor="middle" fill="${z.col}" font-size="10" font-weight="800" letter-spacing="0.04em">${z.label}</text>
+            <text x="${z.x}" y="${z.y + 13}" text-anchor="middle" fill="#ffffff" font-size="19" font-weight="900">${p}%</text>
+            <text x="${z.x}" y="${z.y + 25}" text-anchor="middle" fill="rgba(255,255,255,0.82)" font-size="9" font-weight="700">${cnt}</text>
           </g>`;
         }).join('');
-        return `<div class="flex flex-col gap-1.5 flex-1 min-w-0">
-          <div class="flex items-center justify-between px-0.5">
-            <span class="text-[10px] font-extrabold uppercase tracking-wider" style="color:${accentColor};">${label}</span>
-            <span class="text-[10px] font-bold text-slate-400 tabular-nums">${total} att</span>
+        return `<div class="flex flex-col gap-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-extrabold tracking-wider" style="color:${accentColor};">${label}</span>
+            <span class="text-[10px] text-slate-400 tabular-nums">${total} att${dist.Dump ? ' · ' + dist.Dump + ' dump' : ''}</span>
           </div>
-          <svg viewBox="0 0 200 165" class="w-full h-auto rounded-xl border border-slate-700/80 shadow-inner bg-[#172e4c]">
-            <rect x="12" y="16" width="176" height="136" fill="#e9964f" stroke="#ffffff" stroke-width="2" rx="3" />
-            <line x1="12" y1="78" x2="188" y2="78" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.85" />
-            <rect x="8" y="12" width="184" height="5" rx="2" fill="#0f172a" />
-            ${boxes}
+          <svg viewBox="0 0 200 200" class="w-full max-w-[300px] aspect-square mx-auto overflow-visible">
+            <rect x="0" y="0" width="200" height="200" fill="#d98b44" />
+            <line x1="0" y1="67" x2="200" y2="67" stroke="rgba(255,255,255,0.75)" stroke-width="1.5" />
+            <rect x="0" y="0" width="200" height="200" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="1.5" />
+            <line x1="-6" y1="0" x2="206" y2="0" stroke="#ffffff" stroke-width="3" />
+            ${labelsSvg}
           </svg>
         </div>`;
       }
@@ -8773,9 +9004,7 @@
       });
 
       document.getElementById('mlEndMatchBtn')?.addEventListener('click', () => {
-        saveMatchRecord();
-        ML.isActive = false;
-        switchTab('records');
+        openEndgameSaveModal();
       });
 
       document.getElementById('mlLiberoSwapBtn')?.addEventListener('click', () => {
@@ -8820,6 +9049,12 @@
               </button>
             </div>
           `;
+          el.classList.add('hover:border-emerald-400/50', 'transition');
+          el.addEventListener('click', (e) => {
+            if (e.target.closest('[data-del-rec]')) return;
+            if (el.dataset.justDragged === '1') return;
+            openRecordEntry(r);
+          });
           el.querySelector('[data-del-rec]')?.addEventListener('click', (e) => {
             e.stopPropagation();
             const next = loadRecords().filter(x => x.id !== r.id);
@@ -8844,6 +9079,561 @@
           attachStackDrag(card, 'records', r.id, r.name, renderRecordsPage);
           list.appendChild(card);
         });
+        if (window.lucide) lucide.createIcons();
+      }
+
+
+      // --- RECORD DETAIL VIEWER STATE & HELPERS ---
+      let curRecObj = null;
+      let curRecSide = 'home';
+      let curRecTab = 'tables';
+      let curRecAttPid = 'TEAM';
+      let curRecMissedRot = 'ALL';
+      let curRecPlayerId = null;
+
+      function recordHasAway(rec) {
+        if (!rec) return false;
+        if (rec.savedAway === false) return false;
+        if (rec.savedAway === true) return true;
+        // Legacy records without savedAway flag: check if away has any logged stats
+        const at = rec.stats?.away?.team;
+        if (!at) return false;
+        return (at.attTot || 0) + (at.srvTot || 0) + (at.recTot || 0) + (at.blkPts || 0) + (at.digTot || 0) > 0;
+      }
+
+      function openRecordEntry(rec) {
+        curRecObj = rec;
+        curRecTab = 'tables';
+        curRecAttPid = 'TEAM';
+        curRecMissedRot = 'ALL';
+        curRecPlayerId = null;
+        if (recordHasAway(rec)) {
+          const pm = document.getElementById('recSidePickerModal');
+          document.getElementById('recPickTitle').textContent = rec.name || 'Match Record';
+          document.getElementById('recPickMeta').textContent = `${rec.date || ''} · ${(rec.setScores || []).join(', ') || 'No scores'} · ${rec.setsHome || 0}–${rec.setsAway || 0}`;
+          pm.classList.remove('hidden'); pm.classList.add('flex');
+          if (window.lucide) lucide.createIcons();
+        } else {
+          curRecSide = 'home';
+          openRecordDetailModal();
+        }
+      }
+
+      document.getElementById('recPickCloseBtn')?.addEventListener('click', () => {
+        const pm = document.getElementById('recSidePickerModal');
+        pm.classList.add('hidden'); pm.classList.remove('flex');
+      });
+      document.getElementById('recPickHomeBtn')?.addEventListener('click', () => {
+        document.getElementById('recSidePickerModal').classList.add('hidden');
+        document.getElementById('recSidePickerModal').classList.remove('flex');
+        curRecSide = 'home';
+        openRecordDetailModal();
+      });
+      document.getElementById('recPickAwayBtn')?.addEventListener('click', () => {
+        document.getElementById('recSidePickerModal').classList.add('hidden');
+        document.getElementById('recSidePickerModal').classList.remove('flex');
+        curRecSide = 'away';
+        openRecordDetailModal();
+      });
+
+      function openRecordDetailModal() {
+        const m = document.getElementById('recordDetailModal');
+        if (!m || !curRecObj) return;
+        m.classList.remove('hidden'); m.classList.add('flex');
+        renderRecordDetail();
+      }
+      function closeRecordDetailModal() {
+        const m = document.getElementById('recordDetailModal');
+        if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+      }
+      document.getElementById('recDetailBackBtn')?.addEventListener('click', closeRecordDetailModal);
+      document.querySelectorAll('[data-rec-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          curRecTab = btn.dataset.recTab;
+          if (curRecTab !== 'individual') curRecPlayerId = null;
+          renderRecordDetail();
+        });
+      });
+
+      function getRecRosterList(rec, side) {
+        const saved = side === 'home' ? rec.homeAll : rec.awayAll;
+        if (Array.isArray(saved) && saved.length) return saved;
+        // Fallback: synthesize from indv keys if legacy record has no roster snapshot
+        const indv = rec.stats?.[side]?.indv || {};
+        return Object.keys(indv).map((id, idx) => ({
+          id, number: String(idx + 1), name: id.replace(/^[^_]+_/, '') || `Player ${idx + 1}`, pos: 'OH'
+        }));
+      }
+
+      function renderMissed16Grid(countsMap, accent = 'rose') {
+        let total = 0;
+        for (let sq = 1; sq <= 16; sq++) total += (countsMap[sq] || 0);
+        let html = '<div class="w-full max-w-[320px] mx-auto flex flex-col">';
+        html += '<div class="w-full h-[3px] bg-white mb-[1px]"></div>';
+        html += '<div class="grid grid-cols-4 grid-rows-4 aspect-square w-full gap-px bg-slate-950/70">';
+        for (let sq = 1; sq <= 16; sq++) {
+          const cnt = countsMap[sq] || 0;
+          const share = total > 0 ? Math.round((cnt / total) * 100) : 0;
+          let bg = 'bg-slate-800/80 text-slate-500';
+          if (cnt > 0) {
+            if (accent === 'amber') {
+              bg = share >= 25 ? 'bg-amber-500/90 text-slate-950' : share >= 12 ? 'bg-amber-600/70 text-white' : 'bg-amber-900/65 text-amber-100';
+            } else {
+              bg = share >= 25 ? 'bg-rose-600/90 text-white' : share >= 12 ? 'bg-rose-600/65 text-white' : 'bg-rose-900/65 text-rose-100';
+            }
+          }
+          html += `<div class="flex flex-col items-center justify-center ${bg}">
+            <span class="text-[8px] font-bold opacity-65">${sq}</span>
+            <span class="text-sm font-extrabold tabular-nums leading-tight">${cnt > 0 ? cnt : '0'}</span>
+            <span class="text-[8px] font-semibold opacity-80 tabular-nums">${cnt > 0 ? share + '%' : '—'}</span>
+          </div>`;
+        }
+        html += '</div></div>';
+        return html;
+      }
+
+      function renderAttackKill16Grid(mapObj) {
+        let html = '<div class="w-full max-w-[340px] mx-auto flex flex-col">';
+        html += '<div class="w-full h-[3px] bg-white mb-[1px]"></div>';
+        html += '<div class="grid grid-cols-4 grid-rows-4 aspect-square w-full gap-px bg-slate-950/70">';
+        for (let sq = 1; sq <= 16; sq++) {
+          const c = mapObj?.[sq];
+          const tot = c?.tot || 0;
+          const pts = c?.pts || 0;
+          const rate = tot > 0 ? Math.round((pts / tot) * 100) : null;
+          let bg = 'bg-slate-800/80 text-slate-500';
+          if (tot > 0) {
+            if (rate >= 60) bg = 'bg-emerald-600/85 text-white';
+            else if (rate >= 35) bg = 'bg-sky-600/75 text-white';
+            else bg = 'bg-rose-600/65 text-white';
+          }
+          html += `<div class="flex flex-col items-center justify-center ${bg}">
+            <span class="text-[8px] font-bold opacity-65">${sq}</span>
+            <span class="text-sm font-extrabold tabular-nums leading-tight">${tot > 0 ? rate + '%' : '—'}</span>
+            <span class="text-[8px] font-semibold opacity-80 tabular-nums">${tot > 0 ? `${pts}/${tot}` : '0'}</span>
+          </div>`;
+        }
+        html += '</div></div>';
+        return html;
+      }
+
+      function recStatTableCard(title, icon, accentCls, rows, cardBorderCls = 'border-slate-800') {
+        return `<div class="bg-slate-900/90 border ${cardBorderCls} rounded-2xl p-4 flex flex-col gap-2.5">
+          <div class="flex items-center gap-2">
+            <i data-lucide="${icon}" class="w-4 h-4 ${accentCls}"></i>
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-white">${title}</h4>
+          </div>
+          <table class="w-full text-xs">
+            <tbody class="divide-y divide-slate-800/70">
+              ${rows.map(([label, val, cls]) => `<tr><td class="py-1.5 pr-2 text-slate-400 font-medium">${label}</td><td class="py-1.5 pl-2 text-right font-extrabold tabular-nums ${cls || 'text-white'}">${val}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+      }
+
+      function renderRecordDetail() {
+        const rec = curRecObj;
+        if (!rec) return;
+        const side = curRecSide;
+        const isAway = side === 'away';
+        const hasAway = recordHasAway(rec);
+        const sideStats = rec.stats?.[side] || { team: makeEmptyTeamStats(), indv: {}, rotStats: makeEmptyRotStats() };
+        const t = Object.assign(makeEmptyTeamStats(), sideStats.team || {});
+        const rotStats = sideStats.rotStats || makeEmptyRotStats();
+        const isLive = (rec.status || '').startsWith('Live');
+
+        // Side colour coding tokens
+        const sideBorder = isAway ? 'border-rose-500/35' : 'border-sky-500/35';
+        const sideHdrBg = isAway ? 'bg-gradient-to-r from-rose-950/60 via-slate-900/95 to-slate-900/95 border-rose-500/40' : 'bg-gradient-to-r from-sky-950/60 via-slate-900/95 to-slate-900/95 border-sky-500/40';
+        const sideTabActive = isAway ? 'bg-rose-600 text-white shadow-sm' : 'bg-sky-600 text-white shadow-sm';
+        const sideAccentText = isAway ? 'text-rose-300' : 'text-sky-300';
+        const sideHex = isAway ? '#fb7185' : '#38bdf8';
+
+        const hdrBar = document.getElementById('recDetailHeaderBar');
+        if (hdrBar) hdrBar.className = `shrink-0 border-b px-3 sm:px-5 py-3 flex flex-col gap-2.5 transition-colors ${sideHdrBg}`;
+
+        document.getElementById('recDetailTitle').textContent = rec.name || 'Match Record';
+        const stEl = document.getElementById('recDetailStatus');
+        stEl.textContent = rec.status || 'Final';
+        stEl.className = `px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${isLive ? 'bg-orange-500/20 text-orange-300 border border-orange-400/30' : (isAway ? 'bg-rose-500/20 text-rose-300 border border-rose-400/30' : 'bg-sky-500/20 text-sky-300 border border-sky-400/30')}`;
+        document.getElementById('recDetailSub').textContent = `${rec.date || ''} · Sets ${rec.setsHome || 0}–${rec.setsAway || 0} · ${(rec.setScores || []).join(', ') || 'No scores'}`;
+
+        // Side badge / toggle
+        const sw = document.getElementById('recDetailSideWrap');
+        if (hasAway) {
+          sw.innerHTML = `
+            <button type="button" data-rec-side="home" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ${side === 'home' ? 'bg-sky-600 text-white' : 'text-slate-400 hover:text-white'}">HOME</button>
+            <button type="button" data-rec-side="away" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ${side === 'away' ? 'bg-rose-600 text-white' : 'text-slate-400 hover:text-white'}">AWAY</button>`;
+          sw.querySelectorAll('[data-rec-side]').forEach(b => b.addEventListener('click', () => {
+            curRecSide = b.dataset.recSide;
+            curRecAttPid = 'TEAM';
+            curRecMissedRot = 'ALL';
+            curRecPlayerId = null;
+            renderRecordDetail();
+          }));
+        } else {
+          sw.innerHTML = `<span class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-sky-600/25 text-sky-300 border border-sky-400/30">HOME</span>`;
+        }
+
+        // Tab buttons active styling (colour-coded by side)
+        document.querySelectorAll('[data-rec-tab]').forEach(btn => {
+          const act = btn.dataset.recTab === curRecTab;
+          btn.className = `px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${act ? sideTabActive : 'bg-slate-800/60 text-slate-400 hover:text-white hover:bg-slate-800'}`;
+        });
+
+        const wrap = document.getElementById('recordDetailContent');
+        if (!wrap) return;
+
+        // ----- TAB 1: TABLES (Attack, Serve, Reception, Block, Dig, Sideout % by Rotation) -----
+        if (curRecTab === 'tables') {
+          const fmtSys = (o) => o && o.tot ? `${o.pts}/${o.tot} (${pct(o.pts, o.tot)} · Eff ${effStr(o)})` : '—';
+          const orig = t.srvOrigins || { Left: 0, Mid: 0, Right: 0 };
+          const oTot = orig.Left + orig.Mid + orig.Right;
+          const blkTot = (t.blkPts || 0) + (t.blkTouch || 0) + (t.blkErr || 0);
+
+          const rotRows = ['S1', 'S6', 'S5', 'S4', 'S3', 'S2'].map(r => {
+            const rs = rotStats[r] || { soTot: 0, soWon: 0, ptsLost: 0, srvTot: 0 };
+            const soPct = rs.soTot > 0 ? Math.round((rs.soWon / rs.soTot) * 100) + '%' : '—';
+            return `<tr>
+              <td class="py-2 pr-2 font-extrabold ${sideAccentText}">${r}</td>
+              <td class="py-2 px-2 text-center text-white font-bold tabular-nums">${rs.soWon || 0} / ${rs.soTot || 0}</td>
+              <td class="py-2 px-2 text-center font-extrabold text-emerald-400 tabular-nums">${soPct}</td>
+              <td class="py-2 px-2 text-center text-slate-300 tabular-nums">${rs.srvTot || 0}</td>
+              <td class="py-2 pl-2 text-right font-bold text-rose-300 tabular-nums">${rs.ptsLost || 0}</td>
+            </tr>`;
+          }).join('');
+
+          wrap.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              ${recStatTableCard('Attack', 'zap', sideAccentText, [
+                ['Attempts', t.attTot || 0],
+                ['Kills (Pts)', t.attPts || 0, 'text-emerald-400'],
+                ['Errors', t.attErr || 0, 'text-rose-400'],
+                ['Kill %', pct(t.attPts || 0, t.attTot || 0)],
+                ['In-System', fmtSys(t.attIS), 'text-sky-300'],
+                ['Out-of-System', fmtSys(t.attOOS), 'text-amber-300']
+              ], sideBorder)}
+              ${recStatTableCard('Serve', 'send', sideAccentText, [
+                ['Attempts', t.srvTot || 0],
+                ['Aces (Pts)', t.srvPts || 0, 'text-emerald-400'],
+                ['Errors', t.srvErr || 0, 'text-rose-400'],
+                ['Ace %', pct(t.srvPts || 0, t.srvTot || 0)],
+                ['Error %', pct(t.srvErr || 0, t.srvTot || 0)],
+                ['Origin L / M / R', `${orig.Left} / ${orig.Mid} / ${orig.Right}${oTot ? ` (${pct(orig.Left, oTot)}/${pct(orig.Mid, oTot)}/${pct(orig.Right, oTot)})` : ''}`, 'text-slate-300']
+              ], sideBorder)}
+              ${recStatTableCard('Reception', 'target', sideAccentText, [
+                ['Total Attempts', t.recTot || 0],
+                ['+ve (Good)', `${t.recPos || 0} (${pct(t.recPos || 0, t.recTot || 0)})`, 'text-emerald-400'],
+                ['=ve (OK)', `${t.recEq || 0} (${pct(t.recEq || 0, t.recTot || 0)})`, 'text-sky-300'],
+                ['-ve (Over / Poor)', `${t.recNeg || 0} (${pct(t.recNeg || 0, t.recTot || 0)})`, 'text-amber-300'],
+                ['*-ve (Ace / Error)', `${t.recStar || 0} (${pct(t.recStar || 0, t.recTot || 0)})`, 'text-rose-400']
+              ], sideBorder)}
+              ${recStatTableCard('Block', 'shield', sideAccentText, [
+                ['Total Attempts', blkTot],
+                ['Block Pts (Kill)', t.blkPts || 0, 'text-emerald-400'],
+                ['Soft Touches', t.blkTouch || 0, 'text-sky-300'],
+                ['Block Errors', t.blkErr || 0, 'text-rose-400']
+              ], sideBorder)}
+              ${recStatTableCard('Dig Attempts', 'activity', sideAccentText, [
+                ['Total Attempts', t.digTot || 0],
+                ['+ve (to Setter)', `${t.digPos || 0} (${pct(t.digPos || 0, t.digTot || 0)})`, 'text-emerald-400'],
+                ['=ve (OOS)', `${t.digEq || 0} (${pct(t.digEq || 0, t.digTot || 0)})`, 'text-amber-300'],
+                ['-ve (Lost / Out)', `${t.digNeg || 0} (${pct(t.digNeg || 0, t.digTot || 0)})`, 'text-rose-400']
+              ], sideBorder)}
+              <div class="bg-slate-900/90 border ${sideBorder} rounded-2xl p-4 flex flex-col gap-2.5">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <i data-lucide="rotate-cw" class="w-4 h-4 ${sideAccentText}"></i>
+                    <h4 class="text-xs font-extrabold uppercase tracking-wider text-white">Sideout % by Rotation</h4>
+                  </div>
+                  <span class="text-[10px] font-semibold text-slate-500">S1–S6</span>
+                </div>
+                <table class="w-full text-xs">
+                  <thead class="text-[10px] uppercase text-slate-400 border-b border-slate-800">
+                    <tr>
+                      <th class="py-1.5 pr-2 text-left">Rot</th>
+                      <th class="py-1.5 px-2 text-center">SO</th>
+                      <th class="py-1.5 px-2 text-center">%</th>
+                      <th class="py-1.5 px-2 text-center">Srv</th>
+                      <th class="py-1.5 pl-2 text-right">Lost</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/70">${rotRows}</tbody>
+                </table>
+              </div>
+            </div>`;
+        }
+
+        // ----- TAB 2: COMBINED MAPS (Attack 16-Grid + Set Distribution + Missed Rec 16-Grids + Rotations) -----
+        else if (curRecTab === 'maps') {
+          const roster = getRecRosterList(rec, side);
+          if (curRecAttPid !== 'TEAM' && !roster.some(p => p.id === curRecAttPid)) curRecAttPid = 'TEAM';
+          const attSrc = curRecAttPid === 'TEAM' ? (t.attSq || {}) : (sideStats.indv?.[curRecAttPid]?.attSq || {});
+          let totBalls = 0, totKills = 0;
+          Object.values(attSrc).forEach(c => { totBalls += (c?.tot || 0); totKills += (c?.pts || 0); });
+
+          const dist = t.attDist || { frOH: 0, OP: 0, MB: 0, brOH: 0, Dump: 0 };
+          const dTot = (dist.frOH || 0) + (dist.OP || 0) + (dist.MB || 0) + (dist.brOH || 0) + (dist.Dump || 0);
+
+          const oppSide = side === 'home' ? 'away' : 'home';
+          const srvEvents = (rec.serveLog || []).filter(e =>
+            e.outcome === 'ace' && (e.recSide ? e.recSide === side : e.side === oppSide) &&
+            (curRecMissedRot === 'ALL' || e.recRot === curRecMissedRot)
+          );
+          const attEvents = (rec.hitLog || []).filter(e =>
+            e.outcome === 'kill' && (e.defSide ? e.defSide === side : e.side === oppSide) &&
+            (curRecMissedRot === 'ALL' || e.defRot === curRecMissedRot)
+          );
+          const srvMap = {}; srvEvents.forEach(e => { if (e.sq) srvMap[e.sq] = (srvMap[e.sq] || 0) + 1; });
+          const attMap = {}; attEvents.forEach(e => { if (e.sq) attMap[e.sq] = (attMap[e.sq] || 0) + 1; });
+
+          if (curRecMissedRot === 'ALL' && srvEvents.length === 0 && rec.stats?.[oppSide]?.team?.srvSq) {
+            Object.entries(rec.stats[oppSide].team.srvSq).forEach(([sq, c]) => { if (c?.ace) srvMap[sq] = c.ace; });
+          }
+          if (curRecMissedRot === 'ALL' && attEvents.length === 0 && rec.stats?.[oppSide]?.team?.attSq) {
+            Object.entries(rec.stats[oppSide].team.attSq).forEach(([sq, c]) => { if (c?.pts) attMap[sq] = c.pts; });
+          }
+
+          const orderedRots = ['S1', 'S6', 'S5', 'S4', 'S3', 'S2'].map(r => {
+            const rs = rotStats[r] || { soTot: 0, soWon: 0, ptsLost: 0, srvTot: 0 };
+            const acesInRot = (rec.serveLog || []).filter(e => e.outcome === 'ace' && e.recSide === side && e.recRot === r).length;
+            const killsInRot = (rec.hitLog || []).filter(e => e.outcome === 'kill' && e.defSide === side && e.defRot === r).length;
+            return { rot: r, ptsLost: rs.ptsLost || 0, srvTot: rs.srvTot || 0, soWon: rs.soWon || 0, soTot: rs.soTot || 0, acesInRot, killsInRot };
+          }).sort((a, b) => (b.ptsLost - a.ptsLost) || (b.srvTot - a.srvTot));
+
+          wrap.innerHTML = `
+            <!-- Row 1: Attack Landing (1:1) & Set Distribution (1:1) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="bg-slate-900/90 border ${sideBorder} rounded-2xl p-4 flex flex-col gap-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <h4 class="text-xs font-extrabold uppercase tracking-wider text-white">Attack Landing (16-Grid)</h4>
+                    <p class="text-[11px] text-slate-400 tabular-nums mt-0.5">${curRecAttPid === 'TEAM' ? 'All Players' : '#' + (roster.find(p => p.id === curRecAttPid)?.number || '')} · ${totKills} kills / ${totBalls} balls (${pct(totKills, totBalls)})</p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1">
+                  <button type="button" data-rec-attpid="TEAM" class="px-2 py-0.5 rounded-md text-[10px] font-bold transition ${curRecAttPid === 'TEAM' ? sideTabActive : 'bg-slate-800 text-slate-400 hover:text-white'}">Team</button>
+                  ${roster.map(p => `<button type="button" data-rec-attpid="${p.id}" class="px-2 py-0.5 rounded-md text-[10px] font-bold transition ${curRecAttPid === p.id ? sideTabActive : 'bg-slate-800 text-slate-400 hover:text-white'}">#${p.number}</button>`).join('')}
+                </div>
+                ${renderAttackKill16Grid(attSrc)}
+                <div class="flex items-center justify-center gap-3 text-[10px] font-semibold text-slate-400">
+                  <span class="flex items-center gap-1"><span class="w-2 h-2 bg-emerald-600/85"></span>≥60%</span>
+                  <span class="flex items-center gap-1"><span class="w-2 h-2 bg-sky-600/75"></span>35–59%</span>
+                  <span class="flex items-center gap-1"><span class="w-2 h-2 bg-rose-600/65"></span>&lt;35%</span>
+                </div>
+              </div>
+
+              <div class="bg-slate-900/90 border ${sideBorder} rounded-2xl p-4 flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                  <h4 class="text-xs font-extrabold uppercase tracking-wider text-white">Set Distribution (Court View)</h4>
+                  <span class="text-[11px] font-bold text-slate-400 tabular-nums">IS ${t.setSetter || 0} · OOS ${t.setOOS || 0}</span>
+                </div>
+                ${buildCourtSetDiagram(dist, isAway ? 'AWAY' : 'HOME', sideHex)}
+                <div class="grid grid-cols-5 gap-1.5 text-center text-[10px] pt-1">
+                  <div class="flex flex-col"><span class="text-sky-300 font-bold">OH</span><span class="text-white font-extrabold tabular-nums">${dist.frOH || 0}</span><span class="text-slate-500 tabular-nums">${pct(dist.frOH || 0, dTot)}</span></div>
+                  <div class="flex flex-col"><span class="text-rose-300 font-bold">OP</span><span class="text-white font-extrabold tabular-nums">${dist.OP || 0}</span><span class="text-slate-500 tabular-nums">${pct(dist.OP || 0, dTot)}</span></div>
+                  <div class="flex flex-col"><span class="text-amber-300 font-bold">MB</span><span class="text-white font-extrabold tabular-nums">${dist.MB || 0}</span><span class="text-slate-500 tabular-nums">${pct(dist.MB || 0, dTot)}</span></div>
+                  <div class="flex flex-col"><span class="text-purple-300 font-bold">Pipe</span><span class="text-white font-extrabold tabular-nums">${dist.brOH || 0}</span><span class="text-slate-500 tabular-nums">${pct(dist.brOH || 0, dTot)}</span></div>
+                  <div class="flex flex-col"><span class="text-cyan-300 font-bold">Dump</span><span class="text-white font-extrabold tabular-nums">${dist.Dump || 0}</span><span class="text-slate-500 tabular-nums">${pct(dist.Dump || 0, dTot)}</span></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Row 2: Unreceived Serves (1:1) & Unreceived Attacks (1:1) -->
+            <div class="flex items-center justify-between gap-2 flex-wrap pt-1">
+              <div class="text-xs font-semibold text-slate-400">
+                Missed receptions: <span class="text-white font-extrabold">${curRecMissedRot === 'ALL' ? 'All Rotations' : `Rotation ${curRecMissedRot}`}</span>
+              </div>
+              ${curRecMissedRot !== 'ALL' ? `<button type="button" id="recMissedResetBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition">All Rotations</button>` : ''}
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="bg-slate-900/90 border ${sideBorder} rounded-2xl p-4 flex flex-col gap-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-rose-300">Unreceived Serves (Aces)</span>
+                  <span class="text-[11px] font-bold text-slate-400 tabular-nums">${Object.values(srvMap).reduce((a, b) => a + b, 0)} total</span>
+                </div>
+                ${renderMissed16Grid(srvMap, 'rose')}
+              </div>
+              <div class="bg-slate-900/90 border ${sideBorder} rounded-2xl p-4 flex flex-col gap-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Unreceived Attacks (Kills)</span>
+                  <span class="text-[11px] font-bold text-slate-400 tabular-nums">${Object.values(attMap).reduce((a, b) => a + b, 0)} total</span>
+                </div>
+                ${renderMissed16Grid(attMap, 'amber')}
+              </div>
+            </div>
+
+            <!-- Row 3: Rotation Order Table -->
+            <div class="bg-slate-900/90 border ${sideBorder} rounded-2xl p-4 flex flex-col gap-2.5">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-extrabold uppercase tracking-wider text-white">Rotations Ordered by Points Lost & Total Serves</h4>
+                <span class="text-[10px] text-slate-500">Tap a rotation to filter grids</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs">
+                  <thead class="text-[10px] uppercase text-slate-400 border-b border-slate-800">
+                    <tr>
+                      <th class="py-1.5 pr-2 text-left">Rotation</th>
+                      <th class="py-1.5 px-2 text-center text-rose-300">Pts Lost</th>
+                      <th class="py-1.5 px-2 text-center">Total Serves</th>
+                      <th class="py-1.5 px-2 text-center">Aces Allowed</th>
+                      <th class="py-1.5 px-2 text-center">Kills Allowed</th>
+                      <th class="py-1.5 pl-2 text-right">Sideout %</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/70">
+                    ${orderedRots.map(r => {
+                      const sel = curRecMissedRot === r.rot;
+                      return `<tr class="rec-rot-row ${sel ? 'is-selected' : ''}" data-missed-rot="${r.rot}">
+                        <td class="py-2 pr-2 font-extrabold ${sel ? 'text-emerald-300' : sideAccentText}">${r.rot}</td>
+                        <td class="py-2 px-2 text-center font-extrabold text-rose-300 tabular-nums">${r.ptsLost}</td>
+                        <td class="py-2 px-2 text-center font-bold text-white tabular-nums">${r.srvTot}</td>
+                        <td class="py-2 px-2 text-center text-slate-300 tabular-nums">${r.acesInRot}</td>
+                        <td class="py-2 px-2 text-center text-slate-300 tabular-nums">${r.killsInRot}</td>
+                        <td class="py-2 pl-2 text-right font-bold text-emerald-400 tabular-nums">${r.soTot > 0 ? Math.round((r.soWon / r.soTot) * 100) + '%' : '—'}</td>
+                      </tr>`;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>`;
+          wrap.querySelectorAll('[data-rec-attpid]').forEach(btn => btn.addEventListener('click', () => {
+            curRecAttPid = btn.dataset.recAttpid;
+            renderRecordDetail();
+          }));
+          wrap.querySelector('#recMissedResetBtn')?.addEventListener('click', () => { curRecMissedRot = 'ALL'; renderRecordDetail(); });
+          wrap.querySelectorAll('[data-missed-rot]').forEach(row => row.addEventListener('click', () => {
+            curRecMissedRot = curRecMissedRot === row.dataset.missedRot ? 'ALL' : row.dataset.missedRot;
+            renderRecordDetail();
+          }));
+        }
+
+        // ----- TAB 3: INDIVIDUAL STATS (NO TEAM STATS) -----
+        else if (curRecTab === 'individual') {
+          const roster = getRecRosterList(rec, side);
+          if (curRecPlayerId) {
+            const p = roster.find(x => x.id === curRecPlayerId);
+            if (p) {
+              const s = Object.assign(makeEmptyIndvStats(), sideStats.indv?.[p.id] || {});
+              const fmtSys = (o) => o && o.tot ? `${o.pts}/${o.tot} (${pct(o.pts, o.tot)} · Eff ${effStr(o)})` : '—';
+              const pc = POS_COLORS[p.pos] || POS_COLORS.OH;
+              const pOrig = s.srvOrigins || { Left: 0, Mid: 0, Right: 0 };
+              const pBlkTot = (s.blkPts || 0) + (s.blkTouch || 0) + (s.blkErr || 0);
+              wrap.innerHTML = `
+                <div class="flex items-center justify-between gap-3 bg-slate-900/90 border ${sideBorder} rounded-2xl p-4">
+                  <div class="flex items-center gap-3">
+                    <button type="button" id="recIndvBackBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1 transition">
+                      <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                      <span>Players</span>
+                    </button>
+                    <div class="w-12 h-12 rounded-full flex flex-col items-center justify-center text-white font-extrabold border-2 shrink-0" style="background:${pc.fill}; border-color:${pc.stroke};">
+                      <span class="text-sm leading-none">#${p.number}</span>
+                      <span class="text-[8px] opacity-90">${p.pos || 'OH'}</span>
+                    </div>
+                    <div>
+                      <div class="text-base font-extrabold text-white">${p.name || `#${p.number}`}</div>
+                      <div class="text-xs text-slate-400 tabular-nums">${s.rallies || 0} rallies played</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  ${recStatTableCard('Attack', 'zap', sideAccentText, [
+                    ['Attempts', s.attTot || 0],
+                    ['Kills', s.attPts || 0, 'text-emerald-400'],
+                    ['Errors', s.attErr || 0, 'text-rose-400'],
+                    ['Kill %', pct(s.attPts || 0, s.attTot || 0)],
+                    ['In-System', fmtSys(s.attIS), 'text-sky-300'],
+                    ['Out-of-System', fmtSys(s.attOOS), 'text-amber-300']
+                  ], sideBorder)}
+                  ${recStatTableCard('Serve', 'send', sideAccentText, [
+                    ['Attempts', s.srvTot || 0],
+                    ['Aces', s.srvPts || 0, 'text-emerald-400'],
+                    ['Errors', s.srvErr || 0, 'text-rose-400'],
+                    ['Ace %', pct(s.srvPts || 0, s.srvTot || 0)],
+                    ['Origin L / M / R', `${pOrig.Left} / ${pOrig.Mid} / ${pOrig.Right}`, 'text-slate-300']
+                  ], sideBorder)}
+                  ${recStatTableCard('Reception', 'target', sideAccentText, [
+                    ['Total', s.recTot || 0],
+                    ['+ve', `${s.recPos || 0} (${pct(s.recPos || 0, s.recTot || 0)})`, 'text-emerald-400'],
+                    ['=ve', `${s.recEq || 0} (${pct(s.recEq || 0, s.recTot || 0)})`, 'text-sky-300'],
+                    ['-ve', `${s.recNeg || 0} (${pct(s.recNeg || 0, s.recTot || 0)})`, 'text-amber-300'],
+                    ['*-ve', `${s.recStar || 0} (${pct(s.recStar || 0, s.recTot || 0)})`, 'text-rose-400']
+                  ], sideBorder)}
+                  ${recStatTableCard('Block', 'shield', sideAccentText, [
+                    ['Attempts', pBlkTot],
+                    ['Block Pts', s.blkPts || 0, 'text-emerald-400'],
+                    ['Soft Touches', s.blkTouch || 0, 'text-sky-300'],
+                    ['Block Errors', s.blkErr || 0, 'text-rose-400']
+                  ], sideBorder)}
+                  ${recStatTableCard('Dig', 'activity', sideAccentText, [
+                    ['Attempts', s.digTot || 0],
+                    ['+ve', `${s.digPos || 0} (${pct(s.digPos || 0, s.digTot || 0)})`, 'text-emerald-400'],
+                    ['=ve', `${s.digEq || 0} (${pct(s.digEq || 0, s.digTot || 0)})`, 'text-amber-300'],
+                    ['-ve', `${s.digNeg || 0} (${pct(s.digNeg || 0, s.digTot || 0)})`, 'text-rose-400']
+                  ], sideBorder)}
+                  ${recStatTableCard('Sets', 'git-branch', sideAccentText, [
+                    ['In-System Sets', s.setSetter || 0, 'text-sky-300'],
+                    ['OOS Sets', s.setOOS || 0, 'text-amber-300']
+                  ], sideBorder)}
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div class="bg-slate-900/90 border ${sideBorder} rounded-2xl p-4 flex flex-col gap-2.5">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-white">Attack Landing (16-Grid)</span>
+                    ${renderAttackKill16Grid(s.attSq || {})}
+                  </div>
+                  <div class="bg-slate-900/90 border ${sideBorder} rounded-2xl p-4 flex flex-col gap-2.5">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-white">Serve Landing (16-Grid)</span>
+                    ${render16Grid(s.srvSq || {}, 'serve')}
+                  </div>
+                </div>`;
+              wrap.querySelector('#recIndvBackBtn')?.addEventListener('click', () => {
+                curRecPlayerId = null;
+                renderRecordDetail();
+              });
+              if (window.lucide) lucide.createIcons();
+              return;
+            }
+          }
+
+          const posOrder = ['S', 'OH', 'OP', 'MB', 'L', 'SS'];
+          const rowsHtml = posOrder.map(pos => {
+            const playersInPos = roster
+              .filter(p => (p.pos || (Array.isArray(p.positions) ? p.positions[0] : 'OH')) === pos)
+              .sort((a, b) => {
+                const ra = sideStats.indv?.[a.id]?.rallies || 0;
+                const rb = sideStats.indv?.[b.id]?.rallies || 0;
+                return (rb - ra) || (Number(a.number) - Number(b.number));
+              });
+            if (!playersInPos.length) return '';
+            const pc = POS_COLORS[pos] || POS_COLORS.OH;
+            return `<div class="bg-slate-900/90 border ${sideBorder} rounded-2xl p-4 flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold text-white" style="background:${pc.fill};">${pos}</span>
+                <span class="text-[10px] font-semibold text-slate-500">Ordered by rallies played →</span>
+              </div>
+              <div class="flex flex-wrap items-start gap-4">
+                ${playersInPos.map(p => {
+                  const rl = sideStats.indv?.[p.id]?.rallies || 0;
+                  return `<button type="button" data-rec-pid="${p.id}" class="rec-player-circle flex flex-col items-center gap-1.5 w-20 group focus:outline-none">
+                    <div class="w-14 h-14 rounded-full flex flex-col items-center justify-center text-white font-extrabold border-2 shadow-lg" style="background:${pc.fill}; border-color:${pc.stroke};">
+                      <span class="text-base leading-none tabular-nums">#${p.number}</span>
+                      <span class="text-[8px] opacity-90 mt-0.5">${pos}</span>
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-200 group-hover:text-white truncate w-full text-center leading-tight">${p.name || `#${p.number}`}</span>
+                    <span class="text-[9px] font-semibold text-slate-500 tabular-nums -mt-1">${rl} rall${rl === 1 ? 'y' : 'ies'}</span>
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>`;
+          }).filter(Boolean).join('');
+
+          wrap.innerHTML = rowsHtml || `<div class="bg-slate-900/90 border ${sideBorder} rounded-2xl p-8 text-center text-sm text-slate-400">No players saved for this side.</div>`;
+          wrap.querySelectorAll('[data-rec-pid]').forEach(btn => btn.addEventListener('click', () => {
+            curRecPlayerId = btn.dataset.recPid;
+            renderRecordDetail();
+          }));
+        }
+
         if (window.lucide) lucide.createIcons();
       }
 
