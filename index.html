@@ -979,6 +979,69 @@
       .ll-wm-cursor { display: none; }
       .ll-tap-hint.is-ready { animation: none; opacity: 0.75; }
     }
+
+    /* Set Setup long-hold slide-to-select position menu */
+    #psHoldPosMenu {
+      position: fixed;
+      z-index: 10050;
+      transform: translate(-50%, -100%) scale(0.84);
+      transform-origin: center bottom;
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 170ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 120ms ease;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      touch-action: none;
+    }
+    #psHoldPosMenu.is-open {
+      transform: translate(-50%, -100%) scale(1);
+      opacity: 1;
+    }
+    .ps-hold-pill {
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #cbd5e1;
+      background: rgba(30, 41, 59, 0.92);
+      border: 1px solid rgba(100, 116, 139, 0.45);
+      transition: transform 110ms cubic-bezier(0.34, 1.56, 0.64, 1), background 100ms ease, color 100ms ease, border-color 100ms ease;
+      white-space: nowrap;
+      line-height: 1;
+    }
+    .ps-hold-pill.is-undesignated {
+      color: #475569;
+      background: rgba(15, 23, 42, 0.55);
+      border-color: rgba(71, 85, 105, 0.3);
+      opacity: 0.42;
+    }
+    .ps-hold-pill.is-active {
+      transform: scale(1.16) translateY(-3px);
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #7dd3fc;
+      opacity: 1;
+      box-shadow: 0 6px 16px rgba(2, 132, 199, 0.45);
+    }
+    .ps-hold-pill.is-active.is-away {
+      background: #e11d48;
+      border-color: #fda4af;
+      box-shadow: 0 6px 16px rgba(225, 29, 72, 0.45);
+    }
+    .setup-bubble {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+      touch-action: none;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -5390,7 +5453,7 @@
                     const al = nextAll.filter(p => p.pos === 'L');
                     ML.awayLib1Id = al[0]?.id || null;
                     ML.awayLib2Id = al[1]?.id || null;
-                    ML.awayRot = detectStartingRotationFromLineup(ML.awayLineup);
+                    ML.awayRot = 'S1';
                   } else {
                     ML.homeAll = nextAll;
                     ML.homeLineup = [null, null, null, null, null, null];
@@ -5568,7 +5631,6 @@
               ML[lineupKey][existingIdx] = displaced;
             }
             psState.selectedTrayId = null;
-            ML[rotKey] = detectStartingRotationFromLineup(ML[lineupKey]);
             renderPS();
             renderMatchCourt();
           };
@@ -5610,7 +5672,6 @@
                     if (orig) setPlayerPrimaryPosition(orig, pos);
                     savePersistent();
                   }
-                  ML[rotKey] = detectStartingRotationFromLineup(ML[lineupKey]);
                   renderPS();
                   renderMatchCourt();
                 });
@@ -5622,19 +5683,121 @@
             posClose.onclick = () => { psState.editPlayerId = null; renderPosEditBar(); };
           }
 
-          // Pointer drag helper for smooth iPad touch + desktop drag & drop
+          // Auto-place helper: fills first empty zone in counter-clockwise order (Z1 -> Z2 -> Z3 -> Z4 -> Z5 -> Z6)
+          const autoPlaceCounterClockwise = (player) => {
+            const curRot = ML[rotKey] || 'S1';
+            const alreadyAt = ML[lineupKey].findIndex(x => x && x.id === player.id);
+            if (alreadyAt !== -1) return false;
+            const ccwZones = [1, 2, 3, 4, 5, 6];
+            for (const zNum of ccwZones) {
+              const roleLbl = (ROTATION_ZONES[curRot] && ROTATION_ZONES[curRot][zNum]) || SLOT_KEYS[zNum - 1];
+              const roleIdx = Math.max(0, SLOT_KEYS.indexOf(roleLbl));
+              if (!ML[lineupKey][roleIdx]) {
+                assignToSlot(roleIdx, player.id);
+                return true;
+              }
+            }
+            showToast('All 6 positions filled — drag to swap');
+            return false;
+          };
+
+          // Long-hold floating slide-to-select position menu helper
+          const getOrCreateHoldMenu = () => {
+            let m = document.getElementById('psHoldPosMenu');
+            if (!m) {
+              m = document.createElement('div');
+              m.id = 'psHoldPosMenu';
+              document.body.appendChild(m);
+            }
+            return m;
+          };
+
+          // Pointer gesture helper:
+          // - Quick tap (tray): auto-place into Z1 -> Z2 -> Z3 -> Z4 -> Z5 -> Z6 (CCW)
+          // - Drag (>8px before 300ms): drag & drop to any zone
+          // - Long hold (300ms): open position menu above bubble, slide while holding, release to select
           const startBubbleDrag = (e, player, sourceSlotIdx, bubbleEl) => {
             if (e.button && e.button !== 0) return;
             const startX = e.clientX;
             const startY = e.clientY;
             let moved = false;
+            let holdOpen = false;
             let ghost = null;
             let hoveredBox = null;
+            let holdMenu = null;
+            let holdPills = [];
+            let activePillPos = null;
+
+            const closeHoldMenu = () => {
+              if (holdMenu) {
+                holdMenu.classList.remove('is-open');
+                holdPills.forEach(p => p.classList.remove('is-active', 'is-away'));
+              }
+              holdOpen = false;
+              activePillPos = null;
+            };
+
+            const hitTestHoldPills = (cx, cy) => {
+              let matched = null;
+              for (const pill of holdPills) {
+                const r = pill.getBoundingClientRect();
+                if (cx >= r.left - 5 && cx <= r.right + 5 && cy >= r.top - 16 && cy <= r.bottom + 24) {
+                  matched = pill;
+                  break;
+                }
+              }
+              activePillPos = matched ? matched.dataset.pos : null;
+              holdPills.forEach(p => {
+                const isHit = p === matched;
+                p.classList.toggle('is-active', isHit);
+                p.classList.toggle('is-away', isHit && isAway);
+              });
+            };
+
+            const holdTimer = setTimeout(() => {
+              if (moved) return;
+              holdOpen = true;
+              const designated = getPlayerPositions(player);
+              const hasDesignated = designated.length > 0;
+              const choices = POSITIONS;
+              holdMenu = getOrCreateHoldMenu();
+              holdMenu.innerHTML = '';
+              holdPills = choices.map(pos => {
+                const pill = document.createElement('span');
+                const isDesignated = !hasDesignated || designated.includes(pos);
+                pill.className = 'ps-hold-pill' + (isDesignated ? '' : ' is-undesignated');
+                pill.dataset.pos = pos;
+                pill.textContent = pos;
+                if (player.pos === pos) {
+                  pill.style.borderColor = isAway ? 'rgba(251, 113, 133, 0.7)' : 'rgba(56, 189, 248, 0.7)';
+                  pill.style.color = '#ffffff';
+                }
+                holdMenu.appendChild(pill);
+                return pill;
+              });
+
+              const br = bubbleEl.getBoundingClientRect();
+              const menuX = Math.max(120, Math.min(window.innerWidth - 120, br.left + br.width / 2));
+              const menuY = Math.max(58, br.top - 10);
+              holdMenu.style.left = `${menuX}px`;
+              holdMenu.style.top = `${menuY}px`;
+              void holdMenu.offsetWidth;
+              holdMenu.classList.add('is-open');
+              if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
+              bubbleEl.style.transform = 'scale(1.08)';
+            }, 300);
 
             const onMove = (ev) => {
               const dx = ev.clientX - startX;
               const dy = ev.clientY - startY;
+
+              if (holdOpen) {
+                hitTestHoldPills(ev.clientX, ev.clientY);
+                return;
+              }
+
               if (!moved && Math.hypot(dx, dy) > 8) {
+                clearTimeout(holdTimer);
                 moved = true;
                 ghost = bubbleEl.cloneNode(true);
                 ghost.id = 'psDragGhost';
@@ -5655,39 +5818,48 @@
             };
 
             const onUp = (ev) => {
+              clearTimeout(holdTimer);
               window.removeEventListener('pointermove', onMove);
               window.removeEventListener('pointerup', onUp);
               window.removeEventListener('pointercancel', onUp);
               bubbleEl.style.opacity = '';
+              bubbleEl.style.transform = '';
               if (hoveredBox) hoveredBox.classList.remove('is-drop-hover');
               if (ghost) ghost.remove();
+
+              if (holdOpen) {
+                const chosen = activePillPos;
+                closeHoldMenu();
+                if (chosen) {
+                  setPlayerPrimaryPosition(player, chosen);
+                  const activeR = state.savedRosters[ML[rosterIdKey]];
+                  if (activeR && Array.isArray(activeR.list)) {
+                    const orig = activeR.list.find(x => x.id === player.id);
+                    if (orig) setPlayerPrimaryPosition(orig, chosen);
+                    savePersistent();
+                  }
+                  showToast(`#${player.number} → ${chosen}`);
+                  renderPS();
+                  renderMatchCourt();
+                }
+                return;
+              }
 
               if (moved) {
                 const el = document.elementFromPoint(ev.clientX, ev.clientY);
                 const box = el ? el.closest('.ps-drop-box') : null;
                 if (box) {
-                  const targetSlotIdx = Number(box.dataset.slotIdx);
-                  if (!Number.isNaN(targetSlotIdx)) {
-                    assignToSlot(targetSlotIdx, player.id);
+                  const targetRoleIdx = Number(box.dataset.roleIdx);
+                  if (!Number.isNaN(targetRoleIdx)) {
+                    assignToSlot(targetRoleIdx, player.id);
                   }
                 }
               } else {
-                if (sourceSlotIdx !== null) {
-                  if (psState.selectedTrayId && psState.selectedTrayId !== player.id) {
-                    assignToSlot(sourceSlotIdx, psState.selectedTrayId);
-                  } else {
-                    psState.editPlayerId = psState.editPlayerId === player.id ? null : player.id;
-                    renderPosEditBar();
-                  }
-                } else {
-                  if (psState.selectedTrayId === player.id) {
-                    psState.selectedTrayId = null;
-                    psState.editPlayerId = player.id;
-                  } else {
-                    psState.selectedTrayId = player.id;
-                    psState.editPlayerId = player.id;
-                  }
-                  renderPS();
+                // Quick tap
+                if (sourceSlotIdx === null) {
+                  autoPlaceCounterClockwise(player);
+                } else if (psState.selectedTrayId && psState.selectedTrayId !== player.id) {
+                  assignToSlot(sourceSlotIdx, psState.selectedTrayId);
                 }
               }
             };
@@ -5702,20 +5874,21 @@
           const trayBaseCls = isAway ? 'bg-rose-600/90 border-rose-300 text-white' : 'bg-sky-600/90 border-sky-300 text-white';
           const roleColorCls = isAway ? 'text-rose-400' : 'text-sky-400';
 
-          courtOrder.forEach(slotIdx => {
-            const cur = ML[lineupKey][slotIdx] || null;
+          courtOrder.forEach(zoneIdx => {
+            const zoneNum = zoneIdx + 1;
+            const curRot = ML[rotKey] || 'S1';
+            const roleLbl = (ROTATION_ZONES[curRot] && ROTATION_ZONES[curRot][zoneNum]) || SLOT_KEYS[zoneIdx];
+            const roleIdx = Math.max(0, SLOT_KEYS.indexOf(roleLbl));
+            const cur = ML[lineupKey][roleIdx] || null;
             const isLib = cur && (cur.id === ML[lib1Key] || cur.id === ML[lib2Key] || cur.pos === 'L');
             const box = document.createElement('div');
-            box.dataset.slotIdx = String(slotIdx);
+            box.dataset.roleIdx = String(roleIdx);
+            box.dataset.zone = String(zoneNum);
             box.className = 'ps-drop-box rounded-xl border-2 border-dashed border-slate-700 bg-slate-800/70 p-2 flex flex-col items-center justify-center gap-1 min-h-[96px] cursor-pointer';
             box.addEventListener('click', (e) => {
               if (e.target.closest('.setup-bubble')) return;
-              if (psState.selectedTrayId) assignToSlot(slotIdx, psState.selectedTrayId);
+              if (psState.selectedTrayId) assignToSlot(roleIdx, psState.selectedTrayId);
             });
-
-            const zoneNum = slotIdx + 1;
-            const curRot = ML[rotKey] || 'S1';
-            const roleLbl = (ROTATION_ZONES[curRot] && ROTATION_ZONES[curRot][zoneNum]) || SLOT_KEYS[slotIdx];
 
             if (cur) {
               const hdr = document.createElement('div');
@@ -5729,7 +5902,7 @@
                 isLib ? 'bg-amber-600 border-amber-300 text-white' : bubbleBaseCls
               } ${psState.editPlayerId === cur.id ? 'is-selected' : ''}`;
               bubble.innerHTML = `<span class="text-sm font-extrabold">#${cur.number}</span><span class="text-[9px] font-bold opacity-90">${cur.pos}</span>`;
-              bubble.addEventListener('pointerdown', (e) => startBubbleDrag(e, cur, slotIdx, bubble));
+              bubble.addEventListener('pointerdown', (e) => startBubbleDrag(e, cur, roleIdx, bubble));
               box.appendChild(bubble);
 
               const nm = document.createElement('span');
@@ -5776,8 +5949,8 @@
         const syncPreviewCourt = () => {
           ML.serving = ML.firstServe;
           ML.lastSetFirstServe = ML.firstServe;
-          ML.homeRot = detectStartingRotationFromLineup(ML.homeLineup);
-          ML.awayRot = detectStartingRotationFromLineup(ML.awayLineup);
+          ML.homeRot = ML.homeRot || 'S1';
+          ML.awayRot = ML.awayRot || 'S1';
           const rotBadge = document.getElementById('psAutoRotBadge');
           if (rotBadge) rotBadge.textContent = `${psState.editSide === 'away' ? ML.awayRot : ML.homeRot}`;
           ML.disabledBlockers = { home: new Set(), away: new Set() };
@@ -5813,13 +5986,7 @@
             });
           }
 
-          if (dir === 1) {
-            const z1 = ML[lineupKey][0];
-            ML[lineupKey] = [ML[lineupKey][1], ML[lineupKey][2], ML[lineupKey][3], ML[lineupKey][4], ML[lineupKey][5], z1];
-          } else {
-            const z6 = ML[lineupKey][5];
-            ML[lineupKey] = [z6, ML[lineupKey][0], ML[lineupKey][1], ML[lineupKey][2], ML[lineupKey][3], ML[lineupKey][4]];
-          }
+          // Keep lineup role-bound (SLOT_KEYS order); ONLY step ML[rotKey] so Set Setup, Rotation Editor, and Live Match always agree 1:1.
           const curRotIdx = Math.max(0, ROTATION_SEQUENCE.indexOf(ML[rotKey] || 'S1'));
           ML[rotKey] = ROTATION_SEQUENCE[(curRotIdx + dir + 6) % 6];
           renderPS();
@@ -5870,8 +6037,8 @@
           ML.isActive = true;
           ML.scoreHome = 0; ML.scoreAway = 0;
           ML.serving = ML.firstServe;
-          ML.homeRot = detectStartingRotationFromLineup(ML.homeLineup);
-          ML.awayRot = detectStartingRotationFromLineup(ML.awayLineup);
+          ML.homeRot = ML.homeRot || 'S1';
+          ML.awayRot = ML.awayRot || 'S1';
           ML.homeSubs = 0; ML.awaySubs = 0;
           ML.subPairs = { home: [], away: [] };
           ML.libServingReturn = { home: {}, away: {} };
@@ -6562,59 +6729,93 @@
           e.preventDefault();
           const now = Date.now();
           if (now - lastTap < 310) {
-            // Double-tap ball = immediate rally end!
-            // If triggered after a 2-touch setter dump or 3-touch attack over the net, auto-log Attack Point!
+            // Double-tap ball = accurate shortcut to end rally with strict IN/OUT & net-cross detection
             hideMLPopup();
-            const ballSide = ML.ball.y >= MC.netY ? 'home' : 'away';
-            const winner = ballSide === 'home' ? 'away' : 'home';
-            const sq = getGridSquare(ML.ball, ballSide);
+            const pt = { x: ML.ball.x, y: ML.ball.y };
+            const ballSide = pt.y >= MC.netY ? 'home' : 'away';
+            const ballBox = ballSide === 'home' ? MC.home : MC.away;
+            const isInBallCourt = isInBox(pt, ballBox);
+            const sq = getGridSquare(pt, ballSide);
+
+            // 1. Block deflection / cover in flight (FIVB: touch off block going out is still a point for attacker/blocker)
             if (ML.rallyStep === 'block_deflect' && ML.blockContext) {
               resolveBlockDeflectLand(ML.blockContext, sq);
               lastTap = 0;
               return;
             }
-            if (ML.pendingAttack && winner === ML.pendingAttack.attSide) {
+
+            // 2. Pending attack (already tagged in flight)
+            if (ML.pendingAttack) {
               const pa = ML.pendingAttack;
+              const defSide = pa.attSide === 'home' ? 'away' : 'home';
+              const defBox = defSide === 'home' ? MC.home : MC.away;
+              const inDefCourt = (ballSide === defSide) && isInBox(pt, defBox);
               ML.pendingAttack = null;
-              logAttackOutcome(pa.attSide, pa.attPl, 'kill', pa.sq ?? sq);
+              logAttackOutcome(pa.attSide, pa.attPl, inDefCourt ? 'kill' : 'err', pa.sq ?? sq);
               lastTap = 0;
               return;
             }
-            if (ML.rallyStep === 'attack' && winner === ML.activeSide) {
+
+            // 3. Live attack (3-touch / attack phase)
+            if (ML.rallyStep === 'attack') {
+              const attSide = ML.activeSide;
+              const defSide = attSide === 'home' ? 'away' : 'home';
+              const defBox = defSide === 'home' ? MC.home : MC.away;
+              const inDefCourt = (ballSide === defSide) && isInBox(pt, defBox);
               const attPl = ML.lastHitter?.player || null;
               ML.pendingAttack = null;
-              logAttackOutcome(ML.activeSide, attPl, 'kill', sq);
+              logAttackOutcome(attSide, attPl, inDefCourt ? 'kill' : 'err', sq);
               lastTap = 0;
               return;
             }
-            if ((ML.rallyStep === 'set' || ML.touchCount === 2) && winner === ML.activeSide) {
-              const setterOnCourt = getCourtPlayers(ML.activeSide).find(cp => cp.player.pos === 'S');
+
+            // 4. 2-touch setter dump
+            if (ML.rallyStep === 'set' || ML.touchCount === 2) {
+              const attSide = ML.activeSide;
+              const defSide = attSide === 'home' ? 'away' : 'home';
+              const defBox = defSide === 'home' ? MC.home : MC.away;
+              const inDefCourt = (ballSide === defSide) && isInBox(pt, defBox);
+              const setterOnCourt = getCourtPlayers(attSide).find(cp => cp.player.pos === 'S');
               const dumpPl = setterOnCourt?.player || ML.lastHitter?.player || null;
               ML.pendingAttack = null;
               ML.lastAttackType = 'Dump';
-              logAttackOutcome(ML.activeSide, dumpPl, 'kill', sq);
+              logAttackOutcome(attSide, dumpPl, inDefCourt ? 'kill' : 'err', sq);
               lastTap = 0;
               return;
             }
+
+            // 5. Serve: MUST cross net AND land strictly INSIDE receiving court bounds to be an Ace; otherwise Serve Error!
             if (ML.rallyStep === 'serve') {
               const srvSide = ML.serving;
               const recSide = srvSide === 'home' ? 'away' : 'home';
+              const recBox = recSide === 'home' ? MC.home : MC.away;
               const srvPlayer = getCourtPlayers(srvSide).find(p => p.zone === 1)?.player;
-              const srvSq = getGridSquare(ML.ball, recSide);
+              const inRecCourt = (ballSide === recSide) && isInBox(pt, recBox);
+              const srvSq = inRecCourt ? getGridSquare(pt, recSide) : null;
               const originZone = getBaselineOriginZone(srvSide, ML.serverX);
               ML.pendingAttack = null;
-              if (winner === srvSide) {
+              if (inRecCourt) {
                 recordServeStats(srvSide, srvPlayer, originZone, srvSq, 'ace');
-                awardMatchPoint(srvSide, `#${srvPlayer?.number || '?'} Ace (double-tap${srvSq ? ' · Sq ' + srvSq : ''})`);
+                awardMatchPoint(srvSide, `#${srvPlayer?.number || '?'} Ace (${originZone}${srvSq ? ' → Sq ' + srvSq : ''})`);
               } else {
-                recordServeStats(srvSide, srvPlayer, originZone, srvSq, 'err');
-                awardMatchPoint(recSide, `${srvSide.toUpperCase()} serve err (double-tap)`);
+                const reason = ballSide !== recSide ? 'net/short' : 'out';
+                recordServeStats(srvSide, srvPlayer, originZone, null, 'err');
+                awardMatchPoint(recSide, `${srvSide.toUpperCase()} serve err (${reason})`);
               }
               lastTap = 0;
               return;
             }
+
+            // 6. General dead ball fallback: distinguish IN (opponent couldn't play it) vs OUT (last touching side error)
             ML.pendingAttack = null;
-            awardMatchPoint(winner, `Dead ball / Opp Err (${winner.toUpperCase()} pt)`);
+            if (isInBallCourt) {
+              const winner = ballSide === 'home' ? 'away' : 'home';
+              awardMatchPoint(winner, `In · Dead ball (${winner.toUpperCase()} pt)`);
+            } else {
+              const lastTouch = ML.lastHitter?.side || ML.activeSide || ballSide;
+              const winner = lastTouch === 'home' ? 'away' : 'home';
+              awardMatchPoint(winner, `OUT (${lastTouch.toUpperCase()} err)`);
+            }
             lastTap = 0;
             return;
           }
