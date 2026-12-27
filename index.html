@@ -5940,6 +5940,7 @@
         pendingAttack: null, // { attSide, attPl, sq, defSide, isDump }
         blockContext: null, // { kind: 'soft'|'cover', attSide, defSide, attPl, sysKey, setSystem, attDistKey, origSq, defBlockerId }
         lastDig: null, // { side, playerId, graded }
+        lastReception: null, // { side, playerId, initialGrade, finalGrade, graded }
         pointReasonAllocated: false,
         lastSubKey: null,
         recentSubs: [],
@@ -6066,6 +6067,7 @@
         ML.pendingAttack = null;
         ML.blockContext = null;
         ML.lastDig = null;
+        ML.lastReception = null;
         ML.blockTouched = null;
         ML.lastHitter = null;
         ML.pointReasonAllocated = false;
@@ -7173,6 +7175,7 @@
         ML.pendingAttack = null;
         ML.blockContext = null;
         ML.lastDig = null;
+        ML.lastReception = null;
         ML.rallyStep = 'serve';
         ML.touchCount = 0;
         ML.activeSide = ML.serving;
@@ -7207,6 +7210,10 @@
         ML.pointHistory.push(preRallySnap);
         if (ML.pointHistory.length > 80) ML.pointHistory.shift();
         pushMLHistory('point', preRallySnap);
+        // Grade ungraded pending reception as -ve if receiving side loses before completing 2nd touch
+        if (ML.lastReception && !ML.lastReception.graded && winner !== ML.lastReception.side && ML.lastReception.initialGrade !== 'star') {
+          regradePendingReception(ML.lastReception.side, 'neg', null);
+        }
         // Grade ungraded dig as -ve when the digging side loses the point / touch out
         if (ML.lastDig && !ML.lastDig.graded && winner !== ML.lastDig.side) {
           const ds = ML.lastDig.side;
@@ -7823,6 +7830,54 @@
         return best;
       }
 
+      // Dedicated receiver detector: slightly wider touch radius and prefers OH / L in the reception zone
+      function findNearestReceiver(pt, side, maxDist = 76) {
+        const list = getCourtPlayers(side);
+        const b = side === 'home' ? MC.home : MC.away;
+        const relNet = side === 'home' ? 1 - (pt.y - b.y) / b.h : (pt.y - b.y) / b.h;
+        let best = null, bestScore = maxDist + 24;
+        list.forEach(cp => {
+          const d = Math.hypot(cp.sx - pt.x, cp.sy - pt.y);
+          if (d > maxDist) return;
+          const pos = cp.player?.pos || '';
+          // In back/mid reception zone, slightly prefer primary passers (OH/L) over S/MB when very close
+          const penalty = (relNet < 0.72 && (pos === 'S' || pos === 'MB')) ? 18 : 0;
+          const score = d + penalty;
+          if (score < bestScore) { bestScore = score; best = cp; }
+        });
+        return best;
+      }
+
+      // Re-grade the current rally's pending reception once the 2nd touch reveals true pass quality (no double counting)
+      function regradePendingReception(side, newGrade, logLabel = null) {
+        const lr = ML.lastReception;
+        if (!lr || lr.graded || lr.side !== side) return false;
+        const oldGrade = lr.finalGrade || lr.initialGrade;
+        const keyMap = { pos: 'recPos', eq: 'recEq', neg: 'recNeg', star: 'recStar' };
+        if (oldGrade !== newGrade && keyMap[oldGrade] && keyMap[newGrade]) {
+          const rt = ML.stats[side].team;
+          if ((rt[keyMap[oldGrade]] || 0) > 0) rt[keyMap[oldGrade]]--;
+          rt[keyMap[newGrade]] = (rt[keyMap[newGrade]] || 0) + 1;
+          if (lr.playerId) {
+            const ri = getIndv(side, lr.playerId);
+            if ((ri[keyMap[oldGrade]] || 0) > 0) ri[keyMap[oldGrade]]--;
+            ri[keyMap[newGrade]] = (ri[keyMap[newGrade]] || 0) + 1;
+          }
+          // Sync latest matching serveLog entry
+          for (let i = ML.serveLog.length - 1; i >= 0; i--) {
+            const sl = ML.serveLog[i];
+            if (sl.recSide === side && sl.outcome === 'rec') {
+              sl.recGrade = newGrade;
+              break;
+            }
+          }
+        }
+        lr.finalGrade = newGrade;
+        lr.graded = true;
+        if (logLabel) addMLLog(logLabel, newGrade === 'pos' ? 'emerald' : (newGrade === 'eq' ? 'sky' : 'amber'));
+        return true;
+      }
+
       function attachBallDrag(svg, ball) {
         let dragging = false;
         let lastTap = 0;
@@ -7987,7 +8042,7 @@
           const recSide = srvSide === 'home' ? 'away' : 'home';
           const srvPlayer = getCourtPlayers(srvSide).find(p => p.zone === 1)?.player;
           const recBox = recSide === 'home' ? MC.home : MC.away;
-          const nearRec = findNearestPlayer(pt, recSide, 56);
+          const nearRec = findNearestReceiver(pt, recSide, 76);
           const srvSq = getGridSquare(pt, recSide);
           const originZone = getBaselineOriginZone(srvSide, ML.serverX);
 
@@ -8005,7 +8060,10 @@
               {
                 label: '*-ve Play',
                 cls: 'bg-amber-500 text-slate-950 hover:bg-amber-400',
-                onClick: () => logReception(recSide, srvSide, srvPlayer, 'star', pt, null, originZone, srvSq)
+                onClick: () => {
+                  const fbRec = nearRec || findNearestReceiver(pt, recSide, 115);
+                  logReception(recSide, srvSide, srvPlayer, 'star', pt, fbRec?.player || null, originZone, srvSq);
+                }
               }
             ], pt);
             return;
@@ -8019,13 +8077,19 @@
                 cls: 'bg-emerald-600 hover:bg-emerald-500 text-white',
                 onClick: () => {
                   recordServeStats(srvSide, srvPlayer, originZone, srvSq, 'ace');
+                  const rtAce = ML.stats[recSide].team;
+                  rtAce.recTot = (rtAce.recTot || 0) + 1;
+                  rtAce.recStar = (rtAce.recStar || 0) + 1;
                   awardMatchPoint(srvSide, `#${srvPlayer?.number || '?'} Ace (${originZone} → Sq ${srvSq})`);
                 }
               },
               {
                 label: 'Received',
                 cls: 'bg-sky-600 hover:bg-sky-500 text-white',
-                onClick: () => handleAutoReception(recSide, srvSide, srvPlayer, pt, null, originZone, srvSq)
+                onClick: () => {
+                  const fbRec = findNearestReceiver(pt, recSide, 140);
+                  handleAutoReception(recSide, srvSide, srvPlayer, pt, fbRec?.player || null, originZone, srvSq);
+                }
               }
             ], pt);
             return;
@@ -8130,7 +8194,10 @@
               return;
             }
 
-            // 1-touch overpass / free ball: no attack tracked, reset to 1st touch
+            // 1-touch overpass / free ball: if right after serve reception, grade that reception as -ve
+            if (ML.lastReception && !ML.lastReception.graded && ML.lastReception.side === fromSide) {
+              regradePendingReception(fromSide, 'neg', 'Rec -ve (overpass)');
+            }
             if (isInBox(pt, box)) {
               const recv = findNearestPlayer(pt, dropSide, 62);
               resetToFirstTouch(`Over net → ${dropSide.toUpperCase()} 1st${recv ? ' #' + recv.player.number : ''}`);
@@ -8148,9 +8215,21 @@
         // 2. SECOND TOUCH -> AUTO SET (Setter = In-System, else Out-of-System)
         if (ML.rallyStep === 'reception' || (ML.touchCount === 1 && dropSide === ML.activeSide)) {
           const near = findNearestPlayer(pt, dropSide, 78);
+          const dropBox2 = dropSide === 'home' ? MC.home : MC.away;
+          const relNet2 = dropSide === 'home' ? 1 - (pt.y - dropBox2.y) / dropBox2.h : (pt.y - dropBox2.y) / dropBox2.h;
           const setterPos = dropSide === 'home' ? (pt.y < MC.home.y + MC.home.h * 0.50) : (pt.y > MC.away.y + MC.away.h * 0.50);
-          const isSetter = near?.player?.pos === 'S' && setterPos;
+          const isSetter = !!(near?.player && (near.player.pos === 'S' || playerHasRole(near.player, 'S')) && setterPos);
           ML.lastSetSystem = isSetter ? 'IS' : 'OOS';
+          // Grade pending serve reception from actual 2nd touch target
+          if (ML.lastReception && !ML.lastReception.graded && ML.lastReception.side === dropSide) {
+            if (isSetter) {
+              regradePendingReception(dropSide, 'pos', `Rec +ve → #${near.player.number} In-Sys`);
+            } else if (isInBox(pt, dropBox2) && relNet2 >= 0.45) {
+              regradePendingReception(dropSide, 'eq', 'Rec =ve (OOS set)');
+            } else {
+              regradePendingReception(dropSide, 'neg', 'Rec -ve (deep/off)');
+            }
+          }
           if (isSetter) {
             ML.stats[dropSide].team.setSetter++;
             getIndv(dropSide, near.player.id).setSetter++;
@@ -8484,14 +8563,13 @@
 
       function handleAutoReception(recSide, srvSide, srvPlayer, pt, receiver = null, originZone = null, srvSq = null) {
         const b = recSide === 'home' ? MC.home : MC.away;
-        const relNet = recSide === 'home' ? 1 - (pt.y - b.y) / b.h : (pt.y - b.y) / b.h; // 0=baseline, 1=net
-        const nearSetter = getCourtPlayers(recSide).find(p => p.player.pos === 'S' && Math.hypot(p.sx - pt.x, p.sy - pt.y) < 56);
+        const nearSetter = getCourtPlayers(recSide).find(p => (p.player.pos === 'S' || playerHasRole(p.player, 'S')) && Math.hypot(p.sx - pt.x, p.sy - pt.y) < 56);
 
-        let grade = 'neg';
+        // Provisional grade on 1st touch; finalized automatically when 2nd touch (pass to setter) is logged
+        let grade = 'eq';
         if (!isInBox(pt, b) || (pt.y >= MC.netY && recSide === 'away') || (pt.y < MC.netY && recSide === 'home')) grade = 'star';
         else if (nearSetter) grade = 'pos';
-        else if (relNet >= 0.62) grade = 'eq';
-        else grade = 'neg';
+        else grade = 'eq';
 
         logReception(recSide, srvSide, srvPlayer, grade, pt, receiver, originZone, srvSq);
       }
@@ -8516,6 +8594,14 @@
           else if (grade === 'neg') ri.recNeg++;
           else ri.recStar++;
         }
+
+        ML.lastReception = {
+          side: recSide,
+          playerId: receiver?.id || null,
+          initialGrade: grade,
+          finalGrade: grade,
+          graded: (grade === 'star')
+        };
 
         const label = grade === 'pos' ? '+ve' : grade === 'eq' ? '=' : grade === 'neg' ? '-ve' : '*-ve';
         addMLLog(`Srv ${oz}${sq ? '→Sq' + sq : ''} · Rec ${label}${receiver ? ' #' + receiver.number : ''}`, grade === 'star' ? 'rose' : 'sky');
@@ -10479,27 +10565,50 @@
           { label: 'Opp Errors', h: hOppErr,   a: aOppErr,   icon: 'alert-circle', color: 'text-amber-300' }
         ];
 
+        const buildRecBarCard = (badgeHtml, titleText, s) => {
+          const tot = s.recTot || 0;
+          const pos = s.recPos || 0;
+          const eq = s.recEq || 0;
+          const negAll = (s.recNeg || 0) + (s.recStar || 0);
+          const posPct = pct(pos, tot);
+          const posW = tot > 0 ? (pos / tot) * 100 : 0;
+          const eqW = tot > 0 ? (eq / tot) * 100 : 0;
+          const negW = tot > 0 ? (negAll / tot) * 100 : 0;
+          return `<div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="flex items-center gap-1.5 min-w-0">
+                ${badgeHtml}
+                <span class="text-xs font-extrabold text-white truncate">${titleText}</span>
+              </span>
+              <span class="flex items-baseline gap-1.5 shrink-0 tabular-nums">
+                <span class="text-base font-extrabold text-emerald-300">${posPct}</span>
+                <span class="text-[9px] font-bold text-slate-400 uppercase">+ve</span>
+              </span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden flex">
+              <div class="h-full bg-emerald-400 transition-all duration-300" style="width:${posW.toFixed(1)}%;" title="+ve ${pos}"></div>
+              <div class="h-full bg-sky-400 transition-all duration-300" style="width:${eqW.toFixed(1)}%;" title="= ${eq}"></div>
+              <div class="h-full bg-rose-500 transition-all duration-300" style="width:${negW.toFixed(1)}%;" title="-ve/* ${negAll}"></div>
+            </div>
+            <div class="flex items-center justify-between text-[10px] font-semibold tabular-nums">
+              <span class="text-slate-300 font-bold">${tot} rec</span>
+              <span class="text-slate-400">
+                <span class="text-emerald-400">+:${pos}</span> · <span class="text-sky-400">=:${eq}</span> · <span class="text-rose-400">-:${negAll}</span>${(s.recStar || 0) > 0 ? ` <span class="text-slate-500">(*:${s.recStar})</span>` : ''}
+              </span>
+            </div>
+          </div>`;
+        };
+
+        const teamRecHtml = [
+          buildRecBarCard('<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-400/30">HOME</span>', 'Team Reception', ht),
+          buildRecBarCard('<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-400/30">AWAY</span>', 'Team Reception', at)
+        ].join('');
+
         const oppRecList = getOHAndLReceivers('away');
         const oppRecHtml = oppRecList.map(item => {
           const s = fs.away?.indv?.[item.player.id] || makeEmptyIndvStats();
-          const posPct = pct(s.recPos, s.recTot);
-          const posBar = s.recTot > 0 ? Math.round((s.recPos / s.recTot) * 100) : 0;
-          return `<div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-1.5">
-            <div class="flex items-center justify-between">
-              <span class="flex items-center gap-1.5">
-                <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${item.isLib ? 'bg-orange-500/20 text-orange-300 border border-orange-400/30' : 'bg-rose-500/20 text-rose-300 border border-rose-400/30'}">${item.label}</span>
-                <span class="text-xs font-extrabold text-white">#${item.player.number}</span>
-              </span>
-              <span class="text-base font-extrabold text-white tabular-nums">${posPct}</span>
-            </div>
-            <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
-              <div class="h-full bg-emerald-400 transition-all duration-300" style="width:${posBar}%;"></div>
-            </div>
-            <div class="flex items-center justify-between text-[10px] font-semibold text-slate-400 tabular-nums">
-              <span>${s.recTot} rec</span>
-              <span>+:${s.recPos} · =:${s.recEq} · -:${s.recNeg} · *:${s.recStar}</span>
-            </div>
-          </div>`;
+          const badge = `<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${item.isLib ? 'bg-orange-500/20 text-orange-300 border border-orange-400/30' : 'bg-rose-500/20 text-rose-300 border border-rose-400/30'}">${item.label}</span>`;
+          return buildRecBarCard(badge, `#${item.player.number}`, s);
         }).join('');
 
         body.innerHTML = `
@@ -10537,12 +10646,18 @@
             </div>
           </div>
 
-          <!-- Bottom: Opposing Team Reception % (OH, OH, L only) -->
-          <div class="bg-slate-900/50 border border-slate-800 rounded-2xl p-3.5 flex flex-col gap-2">
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] font-extrabold uppercase tracking-wider text-rose-300">Away (Opp) Reception % — OH / OH / L</span>
-              <span class="text-[10px] font-semibold text-slate-400">+ve % shown</span>
+          <!-- Bottom: Reception % (+ve / = / -ve bar) -->
+          <div class="bg-slate-900/50 border border-slate-800 rounded-2xl p-3.5 flex flex-col gap-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-white">Reception % (+ve shown)</span>
+              <div class="flex items-center gap-2.5 text-[10px] font-bold">
+                <span class="flex items-center gap-1 text-emerald-300"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>+ve</span>
+                <span class="flex items-center gap-1 text-sky-300"><span class="w-2 h-2 rounded-full bg-sky-400"></span>=</span>
+                <span class="flex items-center gap-1 text-rose-300"><span class="w-2 h-2 rounded-full bg-rose-500"></span>-ve / *</span>
+              </div>
             </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${teamRecHtml}</div>
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-rose-300 pt-1">Away (Opp) — OH / OH / L</div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">${oppRecHtml}</div>
           </div>
         `;
@@ -10653,10 +10768,10 @@
         } else {
           const side = curStatsTab;
           const all = side === 'home' ? ML.homeAll : ML.awayAll;
-          body.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="text-[10px] uppercase text-slate-400 border-b border-slate-800"><tr><th class="py-2 pr-2">Player</th><th class="py-2 px-1.5 text-center">Att</th><th class="py-2 px-1.5 text-center">Kill</th><th class="py-2 px-1.5 text-center">Err</th><th class="py-2 px-1.5 text-center">+ve%</th><th class="py-2 px-1.5 text-center text-sky-400">IS Eff</th><th class="py-2 px-1.5 text-center text-amber-400">OOS Eff</th><th class="py-2 px-1.5 text-center">Ace</th><th class="py-2 px-1.5 text-center">S.Att</th><th class="py-2 px-1.5 text-center">S.Err</th><th class="py-2 px-1.5 text-center">Rec</th><th class="py-2 px-1.5 text-center">+ve</th><th class="py-2 px-1.5 text-center">=</th><th class="py-2 px-1.5 text-center">-ve</th><th class="py-2 px-1.5 text-center">*-ve</th><th class="py-2 px-1.5 text-center">Blk</th><th class="py-2 px-1.5 text-center text-cyan-400">Dig</th><th class="py-2 px-1.5 text-center text-emerald-400">D+</th><th class="py-2 px-1.5 text-center text-amber-400">D=</th><th class="py-2 px-1.5 text-center text-rose-400">D-</th></tr></thead><tbody class="divide-y divide-slate-800/70">${
+          body.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="text-[10px] uppercase text-slate-400 border-b border-slate-800"><tr><th class="py-2 pr-2">Player</th><th class="py-2 px-1.5 text-center">Att</th><th class="py-2 px-1.5 text-center">Kill</th><th class="py-2 px-1.5 text-center">Err</th><th class="py-2 px-1.5 text-center">+ve%</th><th class="py-2 px-1.5 text-center text-sky-400">IS Eff</th><th class="py-2 px-1.5 text-center text-amber-400">OOS Eff</th><th class="py-2 px-1.5 text-center">Ace</th><th class="py-2 px-1.5 text-center">S.Att</th><th class="py-2 px-1.5 text-center">S.Err</th><th class="py-2 px-1.5 text-center">Rec</th><th class="py-2 px-1.5 text-center text-emerald-400">R+%</th><th class="py-2 px-1.5 text-center">+ve</th><th class="py-2 px-1.5 text-center">=</th><th class="py-2 px-1.5 text-center">-ve</th><th class="py-2 px-1.5 text-center">*-ve</th><th class="py-2 px-1.5 text-center">Blk</th><th class="py-2 px-1.5 text-center text-cyan-400">Dig</th><th class="py-2 px-1.5 text-center text-emerald-400">D+</th><th class="py-2 px-1.5 text-center text-amber-400">D=</th><th class="py-2 px-1.5 text-center text-rose-400">D-</th></tr></thead><tbody class="divide-y divide-slate-800/70">${
             all.map(p => {
               const s = fsLive[side]?.indv?.[p.id] || makeEmptyIndvStats();
-              return `<tr><td class="py-2 pr-2 font-bold text-white whitespace-nowrap">#${p.number} <span class="text-slate-400 font-medium">${p.pos}</span></td><td class="py-2 px-1.5 text-center">${s.attTot}</td><td class="py-2 px-1.5 text-center text-emerald-400 font-bold">${s.attPts}</td><td class="py-2 px-1.5 text-center text-rose-400">${s.attErr}</td><td class="py-2 px-1.5 text-center">${pct(s.attPts, s.attTot)}</td><td class="py-2 px-1.5 text-center text-sky-300 font-bold">${effStr(s.attIS)}</td><td class="py-2 px-1.5 text-center text-amber-300 font-bold">${effStr(s.attOOS)}</td><td class="py-2 px-1.5 text-center">${s.srvPts}</td><td class="py-2 px-1.5 text-center">${s.srvTot}</td><td class="py-2 px-1.5 text-center">${s.srvErr}</td><td class="py-2 px-1.5 text-center">${s.recTot}</td><td class="py-2 px-1.5 text-center">${s.recPos}</td><td class="py-2 px-1.5 text-center">${s.recEq}</td><td class="py-2 px-1.5 text-center">${s.recNeg}</td><td class="py-2 px-1.5 text-center">${s.recStar}</td><td class="py-2 px-1.5 text-center font-bold">${s.blkPts}</td><td class="py-2 px-1.5 text-center font-bold text-cyan-300">${s.digTot || 0}</td><td class="py-2 px-1.5 text-center text-emerald-300">${s.digPos || 0}</td><td class="py-2 px-1.5 text-center text-amber-300">${s.digEq || 0}</td><td class="py-2 px-1.5 text-center text-rose-300">${s.digNeg || 0}</td></tr>`;
+              return `<tr><td class="py-2 pr-2 font-bold text-white whitespace-nowrap">#${p.number} <span class="text-slate-400 font-medium">${p.pos}</span></td><td class="py-2 px-1.5 text-center">${s.attTot}</td><td class="py-2 px-1.5 text-center text-emerald-400 font-bold">${s.attPts}</td><td class="py-2 px-1.5 text-center text-rose-400">${s.attErr}</td><td class="py-2 px-1.5 text-center">${pct(s.attPts, s.attTot)}</td><td class="py-2 px-1.5 text-center text-sky-300 font-bold">${effStr(s.attIS)}</td><td class="py-2 px-1.5 text-center text-amber-300 font-bold">${effStr(s.attOOS)}</td><td class="py-2 px-1.5 text-center">${s.srvPts}</td><td class="py-2 px-1.5 text-center">${s.srvTot}</td><td class="py-2 px-1.5 text-center">${s.srvErr}</td><td class="py-2 px-1.5 text-center font-bold">${s.recTot}</td><td class="py-2 px-1.5 text-center text-emerald-300 font-bold tabular-nums">${pct(s.recPos, s.recTot)}</td><td class="py-2 px-1.5 text-center">${s.recPos}</td><td class="py-2 px-1.5 text-center">${s.recEq}</td><td class="py-2 px-1.5 text-center">${s.recNeg}</td><td class="py-2 px-1.5 text-center">${s.recStar}</td><td class="py-2 px-1.5 text-center font-bold">${s.blkPts}</td><td class="py-2 px-1.5 text-center font-bold text-cyan-300">${s.digTot || 0}</td><td class="py-2 px-1.5 text-center text-emerald-300">${s.digPos || 0}</td><td class="py-2 px-1.5 text-center text-amber-300">${s.digEq || 0}</td><td class="py-2 px-1.5 text-center text-rose-300">${s.digNeg || 0}</td></tr>`;
             }).join('')
           }</tbody></table></div>`;
         }
@@ -12674,7 +12789,7 @@
 
         const qRows = [
           ['Attack Pts', String(ht.attPts || 0), String(at.attPts || 0)],
-          ['Serve Pts (Aces)', String(ht.srvAce || 0), String(at.srvAce || 0)],
+          ['Serve Pts (Aces)', String(ht.srvPts || 0), String(at.srvPts || 0)],
           ['Block Pts', String(ht.blkPts || 0), String(at.blkPts || 0)],
           ['Opponent Errors', String(at.teamErr || 0), String(ht.teamErr || 0)],
           ['Set Distribution (Att)',
@@ -12734,7 +12849,7 @@
           ]},
           { title: 'SERVE', rows: [
             ['Attempts', `${t.srvTot || 0}`],
-            ['Aces / Errors', `${t.srvAce || 0} (${pctStr(t.srvAce, t.srvTot)}) / ${t.srvErr || 0}`],
+            ['Aces / Errors', `${t.srvPts || 0} (${pctStr(t.srvPts, t.srvTot)}) / ${t.srvErr || 0}`],
             ['Origin L/M/R', `${orig.Left}/${orig.Mid}/${orig.Right}${oTot ? ` (${pctStr(orig.Left,oTot)}/${pctStr(orig.Mid,oTot)}/${pctStr(orig.Right,oTot)})` : ''}`],
             ['F / JF / J / H', `${st.F?.tot||0} / ${st.JF?.tot||0} / ${st.J?.tot||0} / ${st.H?.tot||0}`],
             ['Aces (F/JF/J/H)', `${st.F?.ace||0} / ${st.JF?.ace||0} / ${st.J?.ace||0} / ${st.H?.ace||0}`]
@@ -12742,9 +12857,9 @@
           { title: 'RECEPTION', rows: [
             ['Total', `${t.recTot || 0}`],
             ['+ve (Good)', `${t.recPos || 0} (${pctStr(t.recPos, t.recTot)})`],
-            ['=ve (OK)', `${t.recNeu || 0} (${pctStr(t.recNeu, t.recTot)})`],
+            ['=ve (OK)', `${t.recEq || 0} (${pctStr(t.recEq, t.recTot)})`],
             ['-ve (Poor)', `${t.recNeg || 0} (${pctStr(t.recNeg, t.recTot)})`],
-            ['*-ve (Error)', `${t.recErr || 0} (${pctStr(t.recErr, t.recTot)})`]
+            ['*-ve (Ace / Error)', `${t.recStar || 0} (${pctStr(t.recStar, t.recTot)})`]
           ]},
           { title: 'BLOCK', rows: [
             ['Total Attempts', `${t.blkTot || 0}`],
@@ -12755,14 +12870,14 @@
           { title: 'DIG ATTEMPTS', rows: [
             ['Total', `${t.digTot || 0}`],
             ['+ve (to Setter)', `${t.digPos || 0} (${pctStr(t.digPos, t.digTot)})`],
-            ['=ve (OOS)', `${t.digNeu || 0} (${pctStr(t.digNeu, t.digTot)})`],
+            ['=ve (OOS)', `${t.digEq || 0} (${pctStr(t.digEq, t.digTot)})`],
             ['-ve (Lost/Out)', `${t.digNeg || 0} (${pctStr(t.digNeg, t.digTot)})`]
           ]},
           { title: `SET DISTRIBUTION (${dTot})`, rows: [
             ['OH / OP', `${dist.frOH||0} (${pctStr(dist.frOH||0,dTot)}) / ${dist.OP||0} (${pctStr(dist.OP||0,dTot)})`],
             ['MB / Pipe', `${dist.MB||0} (${pctStr(dist.MB||0,dTot)}) / ${dist.brOH||0} (${pctStr(dist.brOH||0,dTot)})`],
             ['Dump', `${dist.Dump||0} (${pctStr(dist.Dump||0,dTot)})`],
-            ['Sets IS / OOS', `${t.setIS || 0} / ${t.setOOS || 0}`]
+            ['Sets IS / OOS', `${t.setSetter || 0} / ${t.setOOS || 0}`]
           ]}
         ];
 
@@ -12890,14 +13005,14 @@
             String(s.attPts || 0),
             String(s.attErr || 0),
             pctStr(s.attPts || 0, s.attTot || 0),
-            String(s.srvAce || 0),
+            String(s.srvPts || 0),
             String(s.srvTot || 0),
             String(s.srvErr || 0),
             String(s.recTot || 0),
             pctStr(s.recPos || 0, s.recTot || 0),
             `${s.blkPts || 0}/${s.blkTouch || 0}/${s.blkErr || 0}`,
             String(s.digTot || 0),
-            String((s.setIS || 0) + (s.setOOS || 0))
+            String((s.setSetter || 0) + (s.setOOS || 0))
           ];
           doc.setFontSize(6.4);
           vals.forEach((v, ci) => {
@@ -12946,11 +13061,11 @@
             const statsRows = [
               ['Attack', `${s.attPts||0}/${s.attTot||0} (${pctStr(s.attPts||0,s.attTot||0)}) · E:${s.attErr||0}`],
               ['IS / OOS', `${effStr(s.attIS?.pts||0,s.attIS?.err||0,s.attIS?.tot||0)} / ${effStr(s.attOOS?.pts||0,s.attOOS?.err||0,s.attOOS?.tot||0)}`],
-              ['Serve', `${s.srvAce||0}/${s.srvTot||0} (${pctStr(s.srvAce||0,s.srvTot||0)}) · E:${s.srvErr||0}`],
-              ['Reception', `+${s.recPos||0} =${s.recNeu||0} -${s.recNeg||0} *${s.recErr||0} (${s.recTot||0})`],
+              ['Serve', `${s.srvPts||0}/${s.srvTot||0} (${pctStr(s.srvPts||0,s.srvTot||0)}) · E:${s.srvErr||0}`],
+              ['Reception', `+${s.recPos||0} =${s.recEq||0} -${s.recNeg||0} *${s.recStar||0} (${s.recTot||0})`],
               ['Block P/T/E', `${s.blkPts||0} / ${s.blkTouch||0} / ${s.blkErr||0}`],
-              ['Dig +/=/−', `${s.digPos||0} / ${s.digNeu||0} / ${s.digNeg||0} (${s.digTot||0})`],
-              ['Sets IS/OOS', `${s.setIS||0} / ${s.setOOS||0}`]
+              ['Dig +/=/−', `${s.digPos||0} / ${s.digEq||0} / ${s.digNeg||0} (${s.digTot||0})`],
+              ['Sets IS/OOS', `${s.setSetter||0} / ${s.setOOS||0}`]
             ];
             statsRows.forEach((rw, ri) => {
               const ry = by + 13.8 + ri * 4.9;
