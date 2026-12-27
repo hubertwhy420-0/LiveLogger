@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-25T16:37:29.425Z",
+  "updatedAt": "2026-12-27T00:13:26.485Z",
   "savedRosters": {
     "roster_default": {
       "id": "roster_default",
@@ -267,10 +267,21 @@
         {
           "id": "p_1797999806222",
           "number": "14",
-          "pos": "SS",
+          "pos": "L",
           "name": "CCS",
           "positions": [
+            "L",
             "SS",
+            "OP"
+          ]
+        },
+        {
+          "id": "p_1798330382645",
+          "number": "15",
+          "pos": "OH",
+          "name": "LLC",
+          "positions": [
+            "OH",
             "OP"
           ]
         }
