@@ -1109,6 +1109,16 @@
     .lib-slot-chip.is-dsub-active {
       box-shadow: 0 0 0 3px rgba(34,211,238,0.6), 0 0 12px rgba(34,211,238,0.4);
     }
+    .slot-drop-hover {
+      transform: scale(1.16) !important;
+      box-shadow: 0 0 0 3px rgba(34,211,238,0.95), 0 0 16px rgba(34,211,238,0.6) !important;
+      border-color: #ffffff !important;
+    }
+    .lib-drop-hover {
+      transform: scale(1.16) !important;
+      box-shadow: 0 0 0 3px rgba(251,191,36,0.95), 0 0 16px rgba(251,191,36,0.6) !important;
+      border-color: #ffffff !important;
+    }
     .lib-slot-empty {
       width: 38px;
       height: 38px;
@@ -1120,6 +1130,46 @@
       font-size: 9px;
       font-weight: 700;
       color: rgba(148,163,184,0.45);
+    }
+
+    .score-wheel-scroll {
+      height: 360px;
+      width: 140px;
+      overflow-y: auto;
+      scroll-snap-type: y mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      position: relative;
+      z-index: 2;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.45) 22%, black 42%, black 58%, rgba(0,0,0,0.45) 78%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.45) 22%, black 42%, black 58%, rgba(0,0,0,0.45) 78%, transparent 100%);
+    }
+    .score-wheel-scroll::-webkit-scrollbar { display: none; }
+    .score-wheel-item {
+      height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      scroll-snap-align: center;
+      font-weight: 800;
+      font-size: 64px;
+      line-height: 1;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+      transition: transform 80ms ease-out, opacity 80ms ease-out;
+      cursor: pointer;
+      user-select: none;
+    }
+    .score-wheel-pad { height: 144px; flex-shrink: 0; }
+    .score-wheel-band {
+      position: absolute; left: 0; right: 0; top: 144px; height: 72px;
+      pointer-events: none; z-index: 1;
+      border-top: 1.5px solid rgba(56,189,248,0.55);
+      border-bottom: 1.5px solid rgba(56,189,248,0.55);
+    }
+    .score-wheel-band.is-away {
+      border-top-color: rgba(251,113,133,0.55);
+      border-bottom-color: rgba(251,113,133,0.55);
     }
   </style>
 </head>
@@ -1473,8 +1523,12 @@
 
           <!-- History, Next Set & End Game -->
           <div class="flex items-center gap-1.5">
-            <button type="button" id="mlUndoBtn" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center transition" title="Undo last point/action">
+            <button type="button" id="mlUndoBtn" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center transition" title="Undo last action">
               <i data-lucide="undo-2" class="w-4 h-4"></i>
+            </button>
+            <button type="button" id="mlUndoPointBtn" class="px-2.5 h-9 rounded-xl bg-amber-600/20 hover:bg-amber-600/35 border border-amber-400/45 text-amber-200 text-xs font-bold flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed" title="Completely undo last point">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Undo Pt</span>
             </button>
             <button type="button" id="mlNextSetBtn" class="px-2.5 h-9 rounded-xl bg-sky-600/25 hover:bg-sky-600/40 border border-sky-400/50 text-sky-200 text-xs font-bold flex items-center gap-1.5 transition" title="Start Next Set">
               <i data-lucide="skip-forward" class="w-3.5 h-3.5"></i>
@@ -1525,6 +1579,15 @@
                   <span id="mlHomeDoubleSubState" class="text-[8px] font-extrabold text-slate-500">S↔OP</span>
                 </div>
                 <div id="mlHomeDoubleSubSlots" class="grid grid-cols-2 gap-1.5 justify-items-center py-0.5"></div>
+                <button type="button" id="mlHomeDoubleSubRunBtn" class="w-full py-1 px-1.5 rounded-lg bg-cyan-600/25 hover:bg-cyan-600/40 border border-cyan-400/45 text-cyan-200 text-[9px] font-extrabold tracking-wide transition">Swap S↔OP</button>
+              </div>
+              <!-- Home Variations / Substates -->
+              <div id="mlHomeVariationsWrap" class="hidden flex-col gap-1 pt-1.5 border-t border-slate-800 shrink-0">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-[9px] font-extrabold uppercase tracking-wider text-sky-300">Variations</span>
+                  <span id="mlHomeVariationsRot" class="text-[8px] font-extrabold text-slate-500">S1</span>
+                </div>
+                <div id="mlHomeVariationsList" class="flex flex-col gap-1"></div>
               </div>
               <!-- Home Subs (Single Column) -->
               <div class="flex flex-col gap-1.5 pt-1.5 border-t border-slate-800 min-h-0 flex-1">
@@ -1553,7 +1616,6 @@
                 <span id="mlStatusText" class="text-slate-300 truncate">Drag ball to serve</span>
                 <button type="button" id="mlServeTypeBtn" class="px-2 py-0.5 rounded-full bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/45 text-amber-200 text-[10px] font-extrabold shrink-0 transition" title="Hold or tap to change serve type (F / JF / J / H)">JF</button>
                 <span id="mlLastEventPill" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px] font-bold hidden shrink-0"></span>
-                <div id="mlSubstateBar" class="hidden flex items-center gap-1 shrink-0 overflow-x-auto no-scrollbar"></div>
                 <div id="mlOhOpSwapBar" class="hidden flex items-center gap-1 shrink-0"></div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
@@ -1643,6 +1705,15 @@
                 <span id="mlAwayDoubleSubState" class="text-[8px] font-extrabold text-slate-500">S↔OP</span>
               </div>
               <div id="mlAwayDoubleSubSlots" class="grid grid-cols-2 gap-1.5 justify-items-center py-0.5"></div>
+              <button type="button" id="mlAwayDoubleSubRunBtn" class="w-full py-1 px-1.5 rounded-lg bg-cyan-600/25 hover:bg-cyan-600/40 border border-cyan-400/45 text-cyan-200 text-[9px] font-extrabold tracking-wide transition">Swap S↔OP</button>
+            </div>
+            <!-- Away Variations / Substates -->
+            <div id="mlAwayVariationsWrap" class="hidden flex-col gap-1 pt-1.5 border-t border-slate-800 shrink-0">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[9px] font-extrabold uppercase tracking-wider text-rose-300">Variations</span>
+                <span id="mlAwayVariationsRot" class="text-[8px] font-extrabold text-slate-500">S1</span>
+              </div>
+              <div id="mlAwayVariationsList" class="flex flex-col gap-1"></div>
             </div>
             <!-- Away Subs (Single Column) -->
             <div class="flex flex-col gap-1.5 pt-1.5 border-t border-slate-800 min-h-0 flex-1">
@@ -2321,6 +2392,49 @@
 <div id="toast" class="fixed bottom-4 right-4 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 bg-slate-900 text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
     <span id="toastText">Saved</span>
   </div>
+
+  <!-- Dual Box-less iOS-style Scrollwheel Scoreboard Editor (tap empty blurred space to close) -->
+  <div id="mlScoreScrubOverlay" class="fixed inset-0 z-[95] hidden flex-col items-center justify-center bg-slate-950/65 backdrop-blur-lg select-none">
+    <div id="mlScoreWheelPair" class="flex items-center justify-center gap-6 sm:gap-10">
+      <div class="flex flex-col items-center gap-1">
+        <span class="text-xs font-extrabold uppercase tracking-[0.22em] text-sky-400">HOME</span>
+        <div class="relative" style="width:140px;height:360px;">
+          <div class="score-wheel-band"></div>
+          <div id="mlScoreWheelHome" class="score-wheel-scroll"></div>
+        </div>
+      </div>
+      <span class="text-5xl font-extrabold text-slate-400/70 select-none pb-2">:</span>
+      <div class="flex flex-col items-center gap-1">
+        <span class="text-xs font-extrabold uppercase tracking-[0.22em] text-rose-400">AWAY</span>
+        <div class="relative" style="width:140px;height:360px;">
+          <div class="score-wheel-band is-away"></div>
+          <div id="mlScoreWheelAway" class="score-wheel-scroll"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compact bench picker popover for 2x Swap slots -->
+  <div id="mlDoubleSubPicker" class="fixed z-[96] hidden bg-slate-900/98 border border-cyan-400/50 rounded-2xl shadow-2xl p-2 flex flex-col gap-1 min-w-[132px] max-h-[240px] overflow-y-auto no-scrollbar"></div>
+
+  <!-- Substate Variation Name Modal -->
+  <div id="substateNameModal" class="fixed inset-0 z-[92] hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-[300px] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-4 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <span id="substateModalTitle" class="text-xs font-extrabold uppercase tracking-wider text-orange-300">New Variation</span>
+        <button type="button" id="substateModalCloseBtn" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-xs font-bold">×</button>
+      </div>
+      <div class="flex flex-col gap-1">
+        <span id="substateModalSub" class="text-[11px] text-slate-400 font-medium">Variation label (e.g., a, b, Stack)</span>
+        <input type="text" id="substateNameInput" maxlength="20" placeholder="a" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm font-bold focus:outline-none focus:border-orange-400" />
+      </div>
+      <div class="flex items-center gap-2 pt-1">
+        <button type="button" id="substateModalCancelBtn" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition">Cancel</button>
+        <button type="button" id="substateModalSaveBtn" class="flex-1 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-extrabold transition">Save</button>
+      </div>
+    </div>
+  </div>
+
 
   <script>
     (() => {
@@ -4640,6 +4754,19 @@
         const arr = fsObj.substates[getSubstateKey(rotId, phaseId)];
         return Array.isArray(arr) ? arr : [];
       }
+      function getAllSubstatesForRotation(formId, rotId) {
+        const fsObj = state.formationSets?.[formId];
+        if (!fsObj?.substates) return [];
+        const prefix = `${rotId}__`;
+        const out = [];
+        Object.entries(fsObj.substates).forEach(([key, arr]) => {
+          if (key.startsWith(prefix) && Array.isArray(arr) && arr.length) {
+            const phaseId = key.slice(prefix.length);
+            out.push({ phaseId, key, list: arr });
+          }
+        });
+        return out;
+      }
       function getEditorActiveCoords() {
         const E = state.editor;
         if (E.substateId) {
@@ -5766,6 +5893,7 @@
         // Current court phases
         activeSubstate: { home: {}, away: {} },
         ohOpSwap: { home: false, away: false },
+        doubleSubSelection: { home: { opId: null, sId: null }, away: { opId: null, sId: null } },
         homePhase: 'neutral_def',
         awayPhase: 'reception',
         // Rally tracking
@@ -5833,8 +5961,10 @@
         return ML.stats[side].indv[pId];
       }
 
-      function pushMLHistory() {
-        ML.history.push(JSON.stringify({
+      function captureMLSnapshot(kind = 'action') {
+        return JSON.stringify({
+          _kind: kind,
+          _scoreLabel: `${ML.scoreHome}–${ML.scoreAway}`,
           scoreHome: ML.scoreHome, scoreAway: ML.scoreAway,
           setsHome: ML.setsHome, setsAway: ML.setsAway, setNum: ML.setNum,
           setScores: ML.setScores,
@@ -5842,15 +5972,21 @@
           homeLineup: ML.homeLineup, awayLineup: ML.awayLineup,
           homeSubs: ML.homeSubs, awaySubs: ML.awaySubs,
           subPairs: ML.subPairs, doubleSubActive: ML.doubleSubActive,
+          doubleSubSelection: ML.doubleSubSelection || { home: { opId: null, sId: null }, away: { opId: null, sId: null } },
           recentSubs: ML.recentSubs, subLog: ML.subLog || [],
           startingLineups: ML.startingLineups || {},
           libTargetSlots: ML.libTargetSlots,
           libServingReturn: ML.libServingReturn,
           manualLibOverrides: ML.manualLibOverrides,
           manualLibPlayerId: ML.manualLibPlayerId,
-          homePhase: ML.homePhase, awayPhase: ML.awayPhase, activeSubstate: ML.activeSubstate || { home: {}, away: {} }, ohOpSwap: ML.ohOpSwap || { home: false, away: false },
+          homePhase: ML.homePhase, awayPhase: ML.awayPhase,
+          activeSubstate: ML.activeSubstate || { home: {}, away: {} },
+          ohOpSwap: ML.ohOpSwap || { home: false, away: false },
           rallyStep: 'serve', touchCount: 0, activeSide: ML.serving,
           serverX: ML.serverX, serveType: ML.serveType,
+          lastServerX: ML.lastServerX || { home: 0.80, away: 0.20 },
+          lastServeType: ML.lastServeType || { home: 'JF', away: 'JF' },
+          serverPrefByPlayer: ML.serverPrefByPlayer || {},
           disabledBlockersArr: {
             home: Array.from(ML.disabledBlockers?.home || []),
             away: Array.from(ML.disabledBlockers?.away || [])
@@ -5859,8 +5995,112 @@
           log: ML.log, hitLog: ML.hitLog, serveLog: ML.serveLog,
           timeoutLog: ML.timeoutLog || [], timeouts: ML.timeouts || { home: 0, away: 0 },
           lastSetSystem: ML.lastSetSystem, lastAttackType: ML.lastAttackType
-        }));
-        if (ML.history.length > 35) ML.history.shift();
+        });
+      }
+
+      function pushMLHistory(kind = 'action', customSnap = null) {
+        if (!Array.isArray(ML.history)) ML.history = [];
+        const raw = customSnap || captureMLSnapshot(kind);
+        ML.history.push(raw);
+        if (ML.history.length > 120) ML.history.shift();
+      }
+
+      function updateUndoPointBtn() {
+        const btn = document.getElementById('mlUndoPointBtn');
+        if (!btn) return;
+        const pts = Array.isArray(ML.pointHistory) ? ML.pointHistory : [];
+        btn.disabled = pts.length === 0;
+        if (pts.length) {
+          try {
+            const top = JSON.parse(pts[pts.length - 1]);
+            btn.title = `Completely undo last point → ${top.scoreHome}–${top.scoreAway}`;
+          } catch {
+            btn.title = 'Completely undo last point';
+          }
+        } else {
+          btn.title = 'No completed points to undo';
+        }
+      }
+
+      function restoreMLSnapshot(rawSnap, toastMsg = 'Undid last action') {
+        const snap = JSON.parse(rawSnap);
+        const dBlk = snap.disabledBlockersArr;
+        delete snap.disabledBlockersArr;
+        delete snap._kind;
+        delete snap._scoreLabel;
+        Object.assign(ML, snap);
+        ML.disabledBlockers = {
+          home: new Set(dBlk?.home || []),
+          away: new Set(dBlk?.away || [])
+        };
+        ML.ballTrail = [];
+        ML.pendingAttack = null;
+        ML.blockContext = null;
+        ML.lastDig = null;
+        ML.blockTouched = null;
+        ML.lastHitter = null;
+        ML.pointReasonAllocated = false;
+        ML.faultMode = null;
+        const fb = document.getElementById('mlFaultBanner');
+        if (fb) fb.classList.add('hidden');
+        ML.rallyStep = 'serve';
+        ML.touchCount = 0;
+        ML.activeSide = ML.serving;
+        hideMLPopup();
+        closeQuickPosPopup();
+        if (ML.serving === 'home') {
+          ML.ball = { x: MC.home.x + MC.home.w * (ML.serverX ?? 0.80), y: MC.home.y + MC.home.h + 8 };
+        } else {
+          ML.ball = { x: MC.away.x + MC.away.w * (ML.serverX ?? 0.20), y: MC.away.y - 8 };
+        }
+        const trailLayer = document.getElementById('mcTrailLayer');
+        if (trailLayer) trailLayer.innerHTML = '';
+        document.querySelectorAll('.mc-trail').forEach(el => el.remove());
+
+        // Sync last-event pill to restored log
+        const pill = document.getElementById('mlLastEventPill');
+        if (pill) {
+          const top = ML.log?.[0];
+          if (top?.text) {
+            pill.textContent = `${top.score} ${top.text}`;
+            pill.classList.remove('hidden');
+          } else {
+            pill.textContent = '';
+            pill.classList.add('hidden');
+          }
+        }
+
+        // Re-baseline rally start snapshot from restored state
+        ML.rallyStartSnap = captureMLSnapshot('point');
+        updateUndoPointBtn();
+        updateMLStatus(`Drag ball to serve (${ML.serving.toUpperCase()})`);
+        renderMatchCourt();
+        showToast(toastMsg);
+      }
+
+      function undoLastPoint() {
+        if (!Array.isArray(ML.pointHistory) || !ML.pointHistory.length) {
+          showToast('No completed point to undo');
+          return;
+        }
+        const targetRaw = ML.pointHistory.pop();
+        // Keep generic ML.history aligned by discarding entries up through the matching point snapshot
+        if (Array.isArray(ML.history)) {
+          let matchIdx = -1;
+          for (let i = ML.history.length - 1; i >= 0; i--) {
+            if (ML.history[i] === targetRaw) { matchIdx = i; break; }
+            try {
+              if (JSON.parse(ML.history[i])._kind === 'point') { matchIdx = i; break; }
+            } catch {}
+          }
+          if (matchIdx !== -1) ML.history = ML.history.slice(0, matchIdx);
+        }
+        let msg = 'Undid last point completely';
+        try {
+          const p = JSON.parse(targetRaw);
+          msg = `Undid point → ${p.scoreHome}–${p.scoreAway}`;
+        } catch {}
+        restoreMLSnapshot(targetRaw, msg);
       }
 
       function addMLLog(text, color = 'slate') {
@@ -5958,7 +6198,7 @@
         ML.recordId = 'rec_' + Date.now();
         ML.log = []; ML.hitLog = []; ML.serveLog = []; ML.timeoutLog = []; ML.subLog = []; ML.startingLineups = {};
         ML.serverPrefByPlayer = {}; ML.lastServerX = { home: 0.80, away: 0.20 }; ML.lastServeType = { home: 'JF', away: 'JF' };
-        ML.timeouts = { home: 0, away: 0 }; ML.history = []; ML.lastSetSystem = 'IS'; ML.activeSubstate = { home: {}, away: {} }; ML.ohOpSwap = { home: false, away: false };
+        ML.timeouts = { home: 0, away: 0 }; ML.history = []; ML.pointHistory = []; ML.rallyStartSnap = null; ML.lastSetSystem = 'IS'; ML.activeSubstate = { home: {}, away: {} }; ML.ohOpSwap = { home: false, away: false }; ML.doubleSubSelection = { home: { opId: null, sId: null }, away: { opId: null, sId: null } };
         ML.homeLineup = [null, null, null, null, null, null];
         ML.prevSetLineup = null;
         ML.awayLineup = ML.awayAll.slice(0, 6);
@@ -6927,11 +7167,17 @@
           ML.ball = { x: MC.away.x + MC.away.w * ML.serverX, y: MC.away.y - 8 };
         }
         hideMLPopup();
+        ML.rallyStartSnap = captureMLSnapshot('point');
+        updateUndoPointBtn();
         updateMLStatus(`Drag ball to serve (${ML.serving.toUpperCase()})`);
       }
 
       function awardMatchPoint(winner, reason) {
-        pushMLHistory();
+        const preRallySnap = ML.rallyStartSnap || captureMLSnapshot('point');
+        if (!Array.isArray(ML.pointHistory)) ML.pointHistory = [];
+        ML.pointHistory.push(preRallySnap);
+        if (ML.pointHistory.length > 80) ML.pointHistory.shift();
+        pushMLHistory('point', preRallySnap);
         // Grade ungraded dig as -ve when the digging side loses the point / touch out
         if (ML.lastDig && !ML.lastDig.graded && winner !== ML.lastDig.side) {
           const ds = ML.lastDig.side;
@@ -8388,6 +8634,7 @@
         document.getElementById('mlSetsWon').textContent = `${ML.setsHome}–${ML.setsAway}`;
         document.getElementById('mlScoreHome').textContent = ML.scoreHome;
         document.getElementById('mlScoreAway').textContent = ML.scoreAway;
+        updateUndoPointBtn();
         document.getElementById('mlHomeRot').textContent = ML.homeRot;
         const toH = document.getElementById('mlToHomeCnt');
         const toA = document.getElementById('mlToAwayCnt');
@@ -8406,55 +8653,62 @@
         const awayRotBtns = document.getElementById('mlAwayPreServeRotBtns');
         if (awayRotBtns) awayRotBtns.classList.remove('hidden');
 
-        // Render one-tap substate toggle button(s) in LiveLogger whenever available variations exist
-        const subBar = document.getElementById('mlSubstateBar');
-        if (subBar) {
-          const entries = [];
-          ['home', 'away'].forEach(sd => {
-            const fId = sd === 'home' ? ML.homeFormId : ML.awayFormId;
-            const rot = sd === 'home' ? ML.homeRot : ML.awayRot;
-            const ph = sd === 'home' ? ML.homePhase : ML.awayPhase;
-            const list = getSubstatesList(fId, rot, ph);
-            if (list.length) entries.push({ sd, rot, ph, list });
-          });
-          if (!entries.length) {
-            subBar.classList.add('hidden');
-            subBar.innerHTML = '';
-          } else {
-            subBar.classList.remove('hidden');
-            subBar.innerHTML = '';
-            entries.forEach(({ sd, rot, ph, list }) => {
-              const key = getSubstateKey(rot, ph);
-              if (!ML.activeSubstate) ML.activeSubstate = { home: {}, away: {} };
-              const curId = ML.activeSubstate[sd]?.[key] || null;
-              const isA = sd === 'away';
-              // Cycle order: Default (null) -> sub[0] -> sub[1] -> ... -> Default
-              const cycle = [{ id: null, label: 'Def' }, ...list.map(x => ({ id: x.id, label: x.label }))];
-              const curIdx = Math.max(0, cycle.findIndex(x => x.id === curId));
-              const curItem = cycle[curIdx];
-              const nextItem = cycle[(curIdx + 1) % cycle.length];
+        // Render side-specific Variations / Substates in Home (left) and Away (right) sidebars
+        ['home', 'away'].forEach(sd => {
+          const isA = sd === 'away';
+          const wrap = document.getElementById(isA ? 'mlAwayVariationsWrap' : 'mlHomeVariationsWrap');
+          const rotTag = document.getElementById(isA ? 'mlAwayVariationsRot' : 'mlHomeVariationsRot');
+          const listEl = document.getElementById(isA ? 'mlAwayVariationsList' : 'mlHomeVariationsList');
+          if (!wrap || !listEl) return;
 
-              const btn = document.createElement('button');
-              btn.type = 'button';
-              const isCustom = curItem.id !== null;
-              btn.className = `px-2 py-0.5 rounded-full text-[10px] font-extrabold border inline-flex items-center gap-1 transition whitespace-nowrap ${
-                isCustom
-                  ? (isA ? 'bg-rose-600 text-white border-rose-400 shadow-sm' : 'bg-sky-600 text-white border-sky-400 shadow-sm')
-                  : (isA ? 'bg-rose-500/15 text-rose-200 border-rose-400/40 hover:bg-rose-500/25' : 'bg-sky-500/15 text-sky-200 border-sky-400/40 hover:bg-sky-500/25')
-              }`;
-              btn.title = `${sd.toUpperCase()} ${rot} ${getStateMeta(ph).label}: ${cycle.map(c => c.label).join(' → ')} (tap for ${nextItem.label})`;
-              btn.innerHTML = `<span>${rot}: ${curItem.label}</span><span style="opacity:.85">⇄</span>`;
-              btn.addEventListener('click', () => {
-                if (!ML.activeSubstate[sd]) ML.activeSubstate[sd] = {};
-                if (nextItem.id) ML.activeSubstate[sd][key] = nextItem.id;
-                else delete ML.activeSubstate[sd][key];
-                addMLLog(`${sd.toUpperCase()} ${rot} → ${nextItem.label}`, isA ? 'rose' : 'sky');
-                renderMatchCourt();
-              });
-              subBar.appendChild(btn);
-            });
+          const fId = isA ? ML.awayFormId : ML.homeFormId;
+          const rot = isA ? ML.awayRot : ML.homeRot;
+          const curPh = isA ? ML.awayPhase : ML.homePhase;
+          const entries = getAllSubstatesForRotation(fId, rot);
+
+          if (rotTag) rotTag.textContent = rot;
+          if (!entries.length) {
+            wrap.classList.add('hidden');
+            wrap.classList.remove('flex');
+            listEl.innerHTML = '';
+            return;
           }
-        }
+
+          wrap.classList.remove('hidden');
+          wrap.classList.add('flex');
+          listEl.innerHTML = '';
+
+          entries.forEach(({ phaseId, key, list }) => {
+            if (!ML.activeSubstate) ML.activeSubstate = { home: {}, away: {} };
+            const curId = ML.activeSubstate[sd]?.[key] || null;
+            const meta = getStateMeta(phaseId);
+            const shortPhase = meta.short || meta.label || phaseId;
+            const cycle = [{ id: null, label: 'Def' }, ...list.map(x => ({ id: x.id, label: x.label }))];
+            const curIdx = Math.max(0, cycle.findIndex(x => x.id === curId));
+            const curItem = cycle[curIdx];
+            const nextItem = cycle[(curIdx + 1) % cycle.length];
+            const isCurPhase = phaseId === curPh;
+            const isCustom = curItem.id !== null;
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `w-full text-left px-1.5 py-1 rounded-lg border transition flex flex-col gap-0.5 leading-tight ${
+              isCustom
+                ? (isA ? 'bg-rose-600/90 text-white border-rose-400 shadow-sm' : 'bg-sky-600/90 text-white border-sky-400 shadow-sm')
+                : (isA ? 'bg-rose-500/10 text-rose-100 border-rose-400/35 hover:bg-rose-500/20' : 'bg-sky-500/10 text-sky-100 border-sky-400/35 hover:bg-sky-500/20')
+            } ${isCurPhase ? 'ring-1 ring-amber-300/80' : 'opacity-85 hover:opacity-100'}`;
+            btn.title = `${sd.toUpperCase()} ${rot} ${meta.label || phaseId}: ${cycle.map(c => c.label).join(' → ')} (tap for ${nextItem.label})${isCurPhase ? ' · ACTIVE PHASE' : ''}`;
+            btn.innerHTML = `<div class="flex items-center justify-between gap-1 text-[8px] font-extrabold uppercase tracking-wide opacity-80"><span class="truncate">${shortPhase}</span><span>⇄</span></div><div class="text-[9.5px] font-bold truncate">${curItem.label}</div>`;
+            btn.addEventListener('click', () => {
+              if (!ML.activeSubstate[sd]) ML.activeSubstate[sd] = {};
+              if (nextItem.id) ML.activeSubstate[sd][key] = nextItem.id;
+              else delete ML.activeSubstate[sd][key];
+              addMLLog(`${sd.toUpperCase()} ${rot} ${shortPhase} → ${nextItem.label}`, isA ? 'rose' : 'sky');
+              renderMatchCourt();
+            });
+            listEl.appendChild(btn);
+          });
+        });
 
         // Render front-row OH ↔ OP swap toggle button(s) ONLY when OP is in front row
         const ohOpBar = document.getElementById('mlOhOpSwapBar');
@@ -8887,6 +9141,56 @@
         if (pop) { pop.classList.add('hidden'); pop.innerHTML = ''; }
       }
 
+      // IRONCLAD S↔OP Double Sub rotation flip:
+      // Because SLOT_KEYS = ['S','OH1','MB2','OP','OH2','MB1'], swapping the 3 opposite pairs
+      // [0↔3, 1↔4, 2↔5] AND shifting rotIdx by +3 (S1↔S4, S6↔S3, S5↔S2) keeps ALL 6 players
+      // in their EXACT SAME on-court zones (Z1..Z6) while putting the NEW Setter in slot 0 ('S')
+      // and the NEW OP in slot 3 ('OP') so every formation coordinate aligns 1:1!
+      function applyDoubleSubRotationFlip(side) {
+        const lineup = side === 'home' ? ML.homeLineup : ML.awayLineup;
+        const rKey = side === 'home' ? 'homeRot' : 'awayRot';
+        if (!Array.isArray(lineup) || lineup.length !== 6) return;
+        const prevRot = ML[rKey] || 'S1';
+        const prevIdx = Math.max(0, ROTATION_SEQUENCE.indexOf(prevRot));
+        // Swap opposite pairs: S↔OP (0↔3), OH1↔OH2 (1↔4), MB2↔MB1 (2↔5)
+        [lineup[0], lineup[3]] = [lineup[3], lineup[0]];
+        [lineup[1], lineup[4]] = [lineup[4], lineup[1]];
+        [lineup[2], lineup[5]] = [lineup[5], lineup[2]];
+        // Flip rotation index by +3 (S1↔S4, S6↔S3, S5↔S2)
+        ML[rKey] = ROTATION_SEQUENCE[(prevIdx + 3) % 6];
+        // Keep subPairs slotKey synchronized with the flipped slots
+        const swapSlotName = (k) => k === 'S' ? 'OP' : k === 'OP' ? 'S' : k === 'OH1' ? 'OH2' : k === 'OH2' ? 'OH1' : k === 'MB1' ? 'MB2' : k === 'MB2' ? 'MB1' : k;
+        getSubPairs(side).forEach(p => { if (p.slotKey) p.slotKey = swapSlotName(p.slotKey); });
+        // Keep Libero overrides & serving-return state pinned to the EXACT same physical MBs
+        ['manualLibOverrides', 'libServingReturn', 'manualLibPlayerId'].forEach(mapKey => {
+          const m = ML[mapKey]?.[side];
+          if (!m) return;
+          const next = {};
+          Object.entries(m).forEach(([k, v]) => { next[swapSlotName(k)] = v; });
+          ML[mapKey][side] = next;
+        });
+        addMLLog(`${side.toUpperCase()} rot flipped: ${prevRot} → ${ML[rKey]} (zones locked)`, 'sky');
+      }
+
+      // Public helper kept for compatibility — delegates to mathematically exact slot-zone flip
+      function reconfigureRotationForNewSetter(side) {
+        applyDoubleSubRotationFlip(side);
+      }
+
+      function getResolvedDoubleSubCandidates(side) {
+        const all = side === 'home' ? ML.homeAll : ML.awayAll;
+        const lineup = side === 'home' ? ML.homeLineup : ML.awayLineup;
+        const onIds = new Set(lineup.filter(Boolean).map(x => x.id));
+        const exhausted = getExhaustedSubIds(side);
+        const bench = all.filter(p => !onIds.has(p.id) && p.pos !== 'L' && !exhausted.has(p.id));
+        if (!ML.doubleSubSelection) ML.doubleSubSelection = { home: { opId: null, sId: null }, away: { opId: null, sId: null } };
+        const sel = ML.doubleSubSelection[side] || (ML.doubleSubSelection[side] = { opId: null, sId: null });
+
+        let inForS = bench.find(b => b.id === sel.opId) || bench.find(b => playerHasRole(b, 'OP')) || null;
+        let inForOp = bench.find(b => b.id === sel.sId && b.id !== inForS?.id) || bench.find(b => b.id !== inForS?.id && playerHasRole(b, 'S')) || null;
+        return { bench, inForS, inForOp };
+      }
+
       function tryAutoDoubleSubSOp(side, triggerPlayerId) {
         const all = side === 'home' ? ML.homeAll : ML.awayAll;
         const lineup = side === 'home' ? ML.homeLineup : ML.awayLineup;
@@ -8896,7 +9200,6 @@
         const sOn = lineup[sIdx];
         const opOn = lineup[opIdx];
         const pairs = getSubPairs(side);
-        const exhausted = getExhaustedSubIds(side);
         const curSubs = side === 'home' ? ML.homeSubs : ML.awaySubs;
 
         if (curSubs + 2 > 6) {
@@ -8904,7 +9207,7 @@
           return false;
         }
 
-        // Reversing an active double sub: use the EXACT paired starters from ML.subPairs!
+        // Reversing an active double sub: use exact paired starters from ML.subPairs!
         if (ML.doubleSubActive[side]) {
           const pS = pairs.find(x => x.status === 'active' && x.slotKey === 'S');
           const pOp = pairs.find(x => x.status === 'active' && x.slotKey === 'OP');
@@ -8914,9 +9217,9 @@
             const ok2 = performSub(side, pOp.starterId, pOp.subId, { silentDoubleCheck: true, noHistory: true });
             if (ok1 && ok2) {
               ML.doubleSubActive[side] = false;
-              reconfigureRotationForNewSetter(side);
+              applyDoubleSubRotationFlip(side);
               addMLLog(`Undo Double Sub (S↔OP): #${pS.starterNum}/#${pOp.starterNum}`, 'emerald');
-              showToast(`Reversed Double Sub (${side.toUpperCase()} S ↔ OP)`);
+              showToast(`Reversed Double Sub (${side.toUpperCase()} S ↔ OP → ${side === 'home' ? ML.homeRot : ML.awayRot})`);
               closeQuickPosPopup();
               renderMatchCourt();
               return true;
@@ -8925,25 +9228,20 @@
           }
         }
 
-        const onIds = new Set(lineup.map(x => x.id));
-        const bench = all.filter(p => !onIds.has(p.id) && p.pos !== 'L' && !exhausted.has(p.id));
+        const { bench, inForS: defOp, inForOp: defS } = getResolvedDoubleSubCandidates(side);
         const triggerP = all.find(p => p.id === triggerPlayerId);
-        let inForS = null, inForOp = null;
+        let inForS = defOp, inForOp = defS;
         if (triggerP && bench.some(b => b.id === triggerP.id)) {
           if (playerHasRole(triggerP, 'OP')) {
             inForS = triggerP;
-            inForOp = bench.find(b => b.id !== triggerP.id && playerHasRole(b, 'S'));
+            inForOp = (defS && defS.id !== triggerP.id) ? defS : bench.find(b => b.id !== triggerP.id && playerHasRole(b, 'S'));
           } else if (playerHasRole(triggerP, 'S')) {
             inForOp = triggerP;
-            inForS = bench.find(b => b.id !== triggerP.id && playerHasRole(b, 'OP'));
+            inForS = (defOp && defOp.id !== triggerP.id) ? defOp : bench.find(b => b.id !== triggerP.id && playerHasRole(b, 'OP'));
           }
         }
-        if (!inForS || !inForOp) {
-          inForS = bench.find(b => playerHasRole(b, 'OP'));
-          inForOp = bench.find(b => b.id !== inForS?.id && playerHasRole(b, 'S'));
-        }
         if (!inForS || !inForOp || !sOn || !opOn) {
-          showToast('Need an eligible S and OP on bench for Double Sub');
+          showToast('Pick 2 eligible bench players in 2× Swap (OP for S, S for OP)');
           return false;
         }
         if (pairs.some(x => x.status === 'closed' && (x.starterId === sOn.id || x.starterId === opOn.id))) {
@@ -8955,9 +9253,13 @@
         const ok2 = performSub(side, inForOp.id, opOn.id, { silentDoubleCheck: true, noHistory: true });
         if (ok1 && ok2) {
           ML.doubleSubActive[side] = true;
-          reconfigureRotationForNewSetter(side);
+          applyDoubleSubRotationFlip(side);
+          if (ML.subLog?.length >= 2) {
+            ML.subLog[ML.subLog.length - 1].isDoubleSub = true;
+            ML.subLog[ML.subLog.length - 2].isDoubleSub = true;
+          }
           addMLLog(`Double Sub (S↔OP): #${inForS.number}/#${inForOp.number}`, 'sky');
-          showToast(`Double Sub (${side.toUpperCase()} S ↔ OP)!`);
+          showToast(`Double Sub (${side.toUpperCase()} S ↔ OP → ${side === 'home' ? ML.homeRot : ML.awayRot})`);
           closeQuickPosPopup();
           renderMatchCourt();
           return true;
@@ -8965,28 +9267,8 @@
         return false;
       }
 
-
-      // Determine rotation (S1..S6) strictly from the actual SETTER on court — NEVER treat OP as setter
-      function detectRotationForNewSetter(lineup) {
-        if (!Array.isArray(lineup) || lineup.length !== 6) return null;
-        // Pass 1: primary position === 'S'
-        let zIdx = lineup.findIndex(p => p && p.pos === 'S');
-        // Pass 2: secondary role 'S', explicitly excluding any player whose primary position is 'OP'
-        if (zIdx === -1) zIdx = lineup.findIndex(p => p && p.pos !== 'OP' && playerHasRole(p, 'S'));
-        // Pass 3: avoid fallback to OP; if still not found, keep existing rotation
-        if (zIdx < 0 || zIdx > 5) return null;
-        return `S${zIdx + 1}`;
-      }
-      function reconfigureRotationForNewSetter(side) {
-        const lineup = side === 'home' ? ML.homeLineup : ML.awayLineup;
-        const rKey = side === 'home' ? 'homeRot' : 'awayRot';
-        const nextRot = detectRotationForNewSetter(lineup);
-        if (nextRot && ML[rKey] !== nextRot) {
-          const prev = ML[rKey];
-          ML[rKey] = nextRot;
-          addMLLog(`${side.toUpperCase()} rot: ${prev} → ${nextRot} (new S)`, 'sky');
-        }
-      }
+      document.getElementById('mlHomeDoubleSubRunBtn')?.addEventListener('click', () => tryAutoDoubleSubSOp('home', null));
+      document.getElementById('mlAwayDoubleSubRunBtn')?.addEventListener('click', () => tryAutoDoubleSubSOp('away', null));
       document.getElementById('mlHomeDoubleSubQuickBtn')?.addEventListener('click', () => tryAutoDoubleSubSOp('home', null));
       document.getElementById('mlAwayDoubleSubQuickBtn')?.addEventListener('click', () => tryAutoDoubleSubSOp('away', null));
 
@@ -9204,9 +9486,12 @@
           const chip = document.createElement('button');
           chip.type = 'button';
           chip.className = `lib-slot-chip border-2 shadow-md ${activeCp ? 'bg-amber-500 border-white text-slate-950 is-active' : 'bg-amber-600/85 border-amber-300 text-white hover:bg-amber-500'}`;
-          chip.title = activeCp ? `Click to pull Libero #${lib.number} OFF court (${activeCp.slotKey})` : `Click to swap Libero #${lib.number} ON court`;
+          chip.style.touchAction = 'none';
+          chip.dataset.libDropSide = side;
+          chip.dataset.libId = lib.id;
+          chip.title = activeCp ? `Click to pull Libero #${lib.number} OFF court (${activeCp.slotKey})` : `Click or hold & drag Libero #${lib.number} onto a back-row player`;
           chip.innerHTML = `<span class="text-xs font-extrabold">#${lib.number}</span><span class="text-[8px] font-bold opacity-90">${activeCp ? 'ON' : 'L'}</span>`;
-          chip.addEventListener('click', () => {
+          const runLibClick = () => {
             if (activeCp) {
               pushMLHistory();
               if (!ML.manualLibOverrides) ML.manualLibOverrides = { home: {}, away: {} };
@@ -9248,14 +9533,125 @@
             addMLLog(`Libero IN: #${lib.number} for #${target.basePlayer?.number || target.player.number} (${target.slotKey})`, 'amber');
             showToast(`Libero #${lib.number} in (${target.slotKey})`);
             renderMatchCourt();
+          };
+          // Pointer gesture: tap -> click-to-swap; hold & drag (>10px) -> drop directly onto any back-row court player!
+          let lHold = null, lDrag = false, lGhost = null, lHoverEl = null, lHoverPid = null, lsx = 0, lsy = 0;
+          const lClean = () => {
+            clearTimeout(lHold); lHold = null;
+            if (lGhost) { lGhost.remove(); lGhost = null; }
+            if (lHoverEl) { lHoverEl.classList.remove('sub-drop-hover'); lHoverEl = null; }
+            lHoverPid = null; lDrag = false;
+          };
+          chip.addEventListener('pointerdown', (e) => {
+            if (e.button && e.button !== 0) return;
+            lsx = e.clientX; lsy = e.clientY;
+            try { chip.setPointerCapture(e.pointerId); } catch {}
+            lHold = setTimeout(() => {
+              lDrag = true;
+              lGhost = document.createElement('div');
+              lGhost.className = 'sub-drag-ghost bg-amber-500 text-slate-950';
+              lGhost.innerHTML = `<span style="font-size:13px">#${lib.number}</span><span style="font-size:8px">L</span>`;
+              lGhost.style.left = `${e.clientX}px`; lGhost.style.top = `${e.clientY}px`;
+              document.body.appendChild(lGhost);
+              if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
+            }, 160);
           });
+          chip.addEventListener('pointermove', (e) => {
+            if (!lDrag) {
+              if (Math.hypot(e.clientX - lsx, e.clientY - lsy) > 10 && lHold) { clearTimeout(lHold); lHold = null; }
+              return;
+            }
+            if (lGhost) { lGhost.style.left = `${e.clientX}px`; lGhost.style.top = `${e.clientY}px`; }
+            let best = null, bestD = 48;
+            document.querySelectorAll(`.match-token[data-side="${side}"]`).forEach(t => {
+              const r = t.getBoundingClientRect();
+              const d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+              if (d < bestD) { bestD = d; best = t; }
+            });
+            if (best !== lHoverEl) {
+              if (lHoverEl) lHoverEl.classList.remove('sub-drop-hover');
+              lHoverEl = best;
+              if (lHoverEl) lHoverEl.classList.add('sub-drop-hover');
+              lHoverPid = best ? (best._cp?.basePlayer?.id || best.dataset.pid) : null;
+            }
+          });
+          chip.addEventListener('pointerup', (e) => {
+            try { chip.releasePointerCapture(e.pointerId); } catch {}
+            if (lDrag) {
+              const pid = lHoverPid;
+              lClean();
+              if (pid) performSub(side, lib.id, pid);
+              else showToast(`Drop Libero #${lib.number} onto a non-serving back-row player`);
+              return;
+            }
+            lClean();
+            runLibClick();
+          });
+          chip.addEventListener('pointercancel', lClean);
           wrap.appendChild(chip);
         }
       }
 
+      function openDoubleSubPicker(side, slotField, anchorEl) {
+        const pop = document.getElementById('mlDoubleSubPicker');
+        if (!pop) return;
+        const { bench, inForS, inForOp } = getResolvedDoubleSubCandidates(side);
+        if (!bench.length) {
+          showToast('No eligible bench players available');
+          return;
+        }
+        const otherId = slotField === 'opId' ? inForOp?.id : inForS?.id;
+        const curId = slotField === 'opId' ? inForS?.id : inForOp?.id;
+        const label = slotField === 'opId' ? 'In for S (OP slot)' : 'In for OP (S slot)';
+        pop.innerHTML = `<div class="flex items-center justify-between px-1 pb-1 border-b border-slate-800">
+          <span class="text-[9px] font-extrabold uppercase tracking-wider text-cyan-300">${label}</span>
+          <button type="button" class="ds-pick-close text-slate-400 hover:text-white text-xs font-bold px-1">×</button>
+        </div>`;
+        bench.forEach(p => {
+          const isCur = p.id === curId;
+          const isOther = p.id === otherId;
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = `w-full px-2 py-1.5 rounded-xl flex items-center justify-between gap-2 text-left text-xs font-bold transition ${
+            isCur ? 'bg-cyan-600 text-white' : isOther ? 'bg-slate-800/50 text-slate-500' : 'hover:bg-slate-800 text-slate-200'
+          }`;
+          b.innerHTML = `<span>#${p.number} <span class="text-[10px] opacity-80">${p.pos}</span></span><span class="text-[9px] opacity-70 truncate max-w-[60px]">${isCur ? 'Selected' : isOther ? 'Swap' : (p.name || '')}</span>`;
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!ML.doubleSubSelection) ML.doubleSubSelection = { home: { opId: null, sId: null }, away: { opId: null, sId: null } };
+            const sel = ML.doubleSubSelection[side];
+            if (isOther) {
+              const prevOp = inForS?.id || null;
+              const prevS = inForOp?.id || null;
+              sel.opId = slotField === 'opId' ? p.id : prevS;
+              sel.sId = slotField === 'sId' ? p.id : prevOp;
+            } else {
+              sel[slotField] = p.id;
+            }
+            pop.classList.add('hidden');
+            renderDoubleSubSlots(side);
+          });
+          pop.appendChild(b);
+        });
+        pop.querySelector('.ds-pick-close')?.addEventListener('click', () => pop.classList.add('hidden'));
+        const r = anchorEl.getBoundingClientRect();
+        const left = Math.max(8, Math.min(window.innerWidth - 150, side === 'home' ? r.right + 8 : r.left - 144));
+        const top = Math.max(8, Math.min(window.innerHeight - 250, r.top - 10));
+        pop.style.left = `${left}px`;
+        pop.style.top = `${top}px`;
+        pop.classList.remove('hidden');
+      }
+      document.addEventListener('click', (e) => {
+        const pop = document.getElementById('mlDoubleSubPicker');
+        if (pop && !pop.classList.contains('hidden') && !pop.contains(e.target) && !e.target.closest('.ds-slot-trigger')) {
+          pop.classList.add('hidden');
+        }
+      });
+
       function renderDoubleSubSlots(side) {
         const wrap = document.getElementById(side === 'home' ? 'mlHomeDoubleSubSlots' : 'mlAwayDoubleSubSlots');
         const badge = document.getElementById(side === 'home' ? 'mlHomeDoubleSubState' : 'mlAwayDoubleSubState');
+        const runBtn = document.getElementById(side === 'home' ? 'mlHomeDoubleSubRunBtn' : 'mlAwayDoubleSubRunBtn');
         if (!wrap) return;
         const isActive = !!ML.doubleSubActive?.[side];
         if (badge) {
@@ -9263,52 +9659,66 @@
           badge.className = `text-[8px] font-extrabold ${isActive ? 'text-cyan-300' : 'text-slate-500'}`;
         }
         const pairs = getSubPairs(side);
-        const all = side === 'home' ? ML.homeAll : ML.awayAll;
-        const lineup = side === 'home' ? ML.homeLineup : ML.awayLineup;
-        const onIds = new Set(lineup.filter(Boolean).map(x => x.id));
-        const exhausted = getExhaustedSubIds(side);
-        const bench = all.filter(p => !onIds.has(p.id) && p.pos !== 'L' && !exhausted.has(p.id));
+        const { inForS, inForOp } = getResolvedDoubleSubCandidates(side);
 
-        let slotA = null, slotB = null; // [OP / starterS, S / starterOP]
+        let slotA = null, slotB = null;
         if (isActive) {
           const pS = pairs.find(x => x.status === 'active' && x.slotKey === 'S');
           const pOp = pairs.find(x => x.status === 'active' && x.slotKey === 'OP');
-          if (pS) slotA = { number: pS.starterNum, role: '↩S', title: `Click to undo Double Sub & return #${pS.starterNum} (S)` };
-          if (pOp) slotB = { number: pOp.starterNum, role: '↩OP', title: `Click to undo Double Sub & return #${pOp.starterNum} (OP)` };
+          if (pS) slotA = { number: pS.starterNum, role: '↩S', title: `Active Double Sub — click Swap button to return #${pS.starterNum}` };
+          if (pOp) slotB = { number: pOp.starterNum, role: '↩OP', title: `Active Double Sub — click Swap button to return #${pOp.starterNum}` };
         } else {
-          const inForS = bench.find(b => playerHasRole(b, 'OP'));
-          const inForOp = bench.find(b => b.id !== inForS?.id && playerHasRole(b, 'S'));
-          if (inForS) slotA = { number: inForS.number, role: 'OP', title: `Click to run Double Sub (S↔OP): #${inForS.number} in for S` };
-          if (inForOp) slotB = { number: inForOp.number, role: 'S', title: `Click to run Double Sub (S↔OP): #${inForOp.number} in for OP` };
+          if (inForS) slotA = { number: inForS.number, role: 'OP', field: 'opId', title: `Tap to change player entering for S (#${inForS.number})` };
+          if (inForOp) slotB = { number: inForOp.number, role: 'S', field: 'sId', title: `Tap to change player entering for OP (#${inForOp.number})` };
         }
 
         const curSubs = side === 'home' ? ML.homeSubs : ML.awaySubs;
         const canRun = (isActive || (slotA && slotB)) && curSubs + 2 <= 6;
+        if (runBtn) {
+          runBtn.disabled = !canRun;
+          runBtn.textContent = isActive ? '↩ Undo 2×' : 'Swap S↔OP';
+          runBtn.className = `w-full py-1 px-1.5 rounded-lg text-[9px] font-extrabold tracking-wide transition border ${
+            isActive
+              ? 'bg-emerald-600/30 hover:bg-emerald-600/45 border-emerald-400/50 text-emerald-200'
+              : canRun
+                ? 'bg-cyan-600/25 hover:bg-cyan-600/45 border-cyan-400/50 text-cyan-200'
+                : 'bg-slate-800/60 border-slate-700 text-slate-500 cursor-not-allowed'
+          }`;
+        }
+
         wrap.innerHTML = '';
         [
-          { data: slotA, fallback: 'OP' },
-          { data: slotB, fallback: 'S' }
-        ].forEach(({ data, fallback }) => {
+          { data: slotA, fallback: 'OP', field: 'opId' },
+          { data: slotB, fallback: 'S', field: 'sId' }
+        ].forEach(({ data, fallback, field }) => {
           if (!data) {
-            const empty = document.createElement('div');
-            empty.className = 'lib-slot-empty';
+            const empty = document.createElement('button');
+            empty.type = 'button';
+            empty.className = 'ds-slot-trigger lib-slot-empty hover:border-cyan-400/60 hover:text-cyan-300 transition';
+            empty.dataset.dsDropSide = side;
+            empty.dataset.dsDropField = field;
             empty.textContent = fallback;
-            empty.title = `Need eligible ${fallback} on bench for 2× Swap`;
+            empty.title = `Tap to assign a bench player for ${fallback} slot`;
+            if (!isActive) empty.addEventListener('click', (e) => { e.stopPropagation(); openDoubleSubPicker(side, field, empty); });
             wrap.appendChild(empty);
             return;
           }
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = `lib-slot-chip border-2 shadow-md ${
+          btn.dataset.dsDropSide = side;
+          btn.dataset.dsDropField = field;
+          btn.className = `ds-slot-trigger lib-slot-chip border-2 shadow-md ${
             isActive
               ? 'bg-cyan-500 border-white text-slate-950 is-dsub-active'
-              : canRun
-                ? 'bg-cyan-700/85 border-cyan-300 text-white hover:bg-cyan-600'
-                : 'bg-slate-800 border-slate-600 text-slate-400 opacity-50 cursor-not-allowed'
+              : 'bg-cyan-700/85 border-cyan-300 text-white hover:bg-cyan-600'
           }`;
           btn.title = data.title;
           btn.innerHTML = `<span class="text-xs font-extrabold">#${data.number}</span><span class="text-[7.5px] font-bold opacity-95">${data.role}</span>`;
-          btn.addEventListener('click', () => tryAutoDoubleSubSOp(side, null));
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isActive) tryAutoDoubleSubSOp(side, null);
+            else openDoubleSubPicker(side, field, btn);
+          });
           wrap.appendChild(btn);
         });
       }
@@ -9368,6 +9778,7 @@
               let ghost = null;
               let hoveredTokenEl = null;
               let hoveredPid = null;
+              let hoveredDsEl = null;
               let startX = 0, startY = 0;
 
               const cleanupDrag = () => {
@@ -9375,6 +9786,7 @@
                 holdTimer = null;
                 if (ghost) { ghost.remove(); ghost = null; }
                 if (hoveredTokenEl) { hoveredTokenEl.classList.remove('sub-drop-hover'); hoveredTokenEl = null; }
+                if (hoveredDsEl) { hoveredDsEl.classList.remove('slot-drop-hover'); hoveredDsEl = null; }
                 hoveredPid = null;
                 isDraggingSub = false;
                 chip.classList.remove('is-dragging');
@@ -9421,7 +9833,22 @@
                   ghost.style.left = `${e.clientX}px`;
                   ghost.style.top = `${e.clientY}px`;
                 }
-                const hit = findCourtTokenAt(e.clientX, e.clientY);
+                // Check if hovering a 2× Swap slot for THIS side first
+                let hitDs = null;
+                if (!ML.doubleSubActive?.[side]) {
+                  document.querySelectorAll(`[data-ds-drop-side="${side}"]`).forEach(el => {
+                    const r = el.getBoundingClientRect();
+                    if (e.clientX >= r.left - 8 && e.clientX <= r.right + 8 && e.clientY >= r.top - 8 && e.clientY <= r.bottom + 8) {
+                      hitDs = el;
+                    }
+                  });
+                }
+                if (hitDs !== hoveredDsEl) {
+                  if (hoveredDsEl) hoveredDsEl.classList.remove('slot-drop-hover');
+                  hoveredDsEl = hitDs;
+                  if (hoveredDsEl) hoveredDsEl.classList.add('slot-drop-hover');
+                }
+                const hit = hitDs ? null : findCourtTokenAt(e.clientX, e.clientY);
                 if (hit !== hoveredTokenEl) {
                   if (hoveredTokenEl) hoveredTokenEl.classList.remove('sub-drop-hover');
                   hoveredTokenEl = hit;
@@ -9434,7 +9861,18 @@
                 try { chip.releasePointerCapture(e.pointerId); } catch {}
                 if (isDraggingSub) {
                   const targetPid = hoveredPid;
+                  const targetDsField = hoveredDsEl?.dataset?.dsDropField || null;
                   cleanupDrag();
+                  if (targetDsField) {
+                    if (!ML.doubleSubSelection) ML.doubleSubSelection = { home: { opId: null, sId: null }, away: { opId: null, sId: null } };
+                    const sel = ML.doubleSubSelection[side];
+                    const otherField = targetDsField === 'opId' ? 'sId' : 'opId';
+                    if (sel[otherField] === p.id) sel[otherField] = sel[targetDsField];
+                    sel[targetDsField] = p.id;
+                    renderDoubleSubSlots(side);
+                    showToast(`Assigned #${p.number} to 2× Swap (${targetDsField === 'opId' ? 'OP' : 'S'} slot)`);
+                    return;
+                  }
                   if (targetPid) {
                     ML.selectedBench = null;
                     closeQuickPosPopup();
@@ -10164,80 +10602,128 @@
       document.getElementById('stTabMaps')?.addEventListener('click', () => { curStatsTab = 'maps'; renderLiveStatsModal(); });
 
 
-      // --- MANUAL SCORE EDITING ---
-      let curEditScoreSide = 'home';
-      function openScoreEditModal(side) {
-        curEditScoreSide = side;
-        const m = document.getElementById('mlScoreEditModal');
-        const title = document.getElementById('mlScoreEditTitle');
-        const input = document.getElementById('mlScoreEditInput');
-        if (!m || !title || !input) return;
-        title.textContent = side === 'home' ? 'Edit Home Score' : 'Edit Away Score';
-        title.className = `text-xs font-extrabold uppercase tracking-wider ${side === 'home' ? 'text-sky-300' : 'text-rose-300'}`;
-        input.value = side === 'home' ? ML.scoreHome : ML.scoreAway;
-        m.classList.remove('hidden'); m.classList.add('flex');
-        setTimeout(() => { input.focus(); input.select(); }, 30);
-      }
-      function closeScoreEditModal() {
-        const m = document.getElementById('mlScoreEditModal');
-        if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
-      }
-      document.getElementById('mlScoreHome')?.addEventListener('click', () => openScoreEditModal('home'));
-      document.getElementById('mlScoreAway')?.addEventListener('click', () => openScoreEditModal('away'));
-      document.getElementById('mlScoreEditCloseBtn')?.addEventListener('click', closeScoreEditModal);
-      document.getElementById('mlScoreEditCancelBtn')?.addEventListener('click', closeScoreEditModal);
-      document.getElementById('mlScoreEditMinusBtn')?.addEventListener('click', () => {
-        const inp = document.getElementById('mlScoreEditInput');
-        if (inp) inp.value = Math.max(0, (parseInt(inp.value, 10) || 0) - 1);
-      });
-      document.getElementById('mlScoreEditPlusBtn')?.addEventListener('click', () => {
-        const inp = document.getElementById('mlScoreEditInput');
-        if (inp) inp.value = Math.min(99, (parseInt(inp.value, 10) || 0) + 1);
-      });
-      document.getElementById('mlScoreEditSaveBtn')?.addEventListener('click', () => {
-        const inp = document.getElementById('mlScoreEditInput');
-        const val = Math.max(0, Math.min(99, parseInt(inp?.value, 10) || 0));
-        pushMLHistory();
-        if (curEditScoreSide === 'home') ML.scoreHome = val;
-        else ML.scoreAway = val;
-        addMLLog(`Manual score: ${curEditScoreSide.toUpperCase()} → ${val}`, 'amber');
-        closeScoreEditModal();
-        renderMatchCourt();
-      });
+      // --- DUAL BOX-LESS iOS-STYLE SCROLLWHEEL SCOREBOARD EDITOR (both scores at once; tap blurred empty space to close) ---
+      (() => {
+        const overlay = document.getElementById('mlScoreScrubOverlay');
+        const wheelPair = document.getElementById('mlScoreWheelPair');
+        const wheelH = document.getElementById('mlScoreWheelHome');
+        const wheelA = document.getElementById('mlScoreWheelAway');
+        if (!overlay || !wheelH || !wheelA) return;
+
+        const ITEM_H = 72;
+        const MAX_SCORE = 99;
+        let isOpen = false;
+        let entryH = 0, entryA = 0;
+        let lastH = 0, lastA = 0;
+        const itemsMap = { home: [], away: [] };
+
+        const buildWheel = (el, side) => {
+          if (itemsMap[side].length) return;
+          const topPad = document.createElement('div');
+          topPad.className = 'score-wheel-pad';
+          el.appendChild(topPad);
+          for (let n = 0; n <= MAX_SCORE; n++) {
+            const item = document.createElement('div');
+            item.className = 'score-wheel-item';
+            item.textContent = String(n);
+            item.addEventListener('click', (e) => {
+              e.stopPropagation();
+              el.scrollTo({ top: n * ITEM_H, behavior: 'smooth' });
+            });
+            el.appendChild(item);
+            itemsMap[side].push(item);
+          }
+          const botPad = document.createElement('div');
+          botPad.className = 'score-wheel-pad';
+          el.appendChild(botPad);
+        };
+
+        const updateDepth = (el, side) => {
+          const items = itemsMap[side];
+          const idxFloat = el.scrollTop / ITEM_H;
+          const rounded = Math.max(0, Math.min(MAX_SCORE, Math.round(idxFloat)));
+          if (isOpen) {
+            if (side === 'home' && rounded !== lastH) {
+              lastH = rounded; ML.scoreHome = rounded;
+              const live = document.getElementById('mlScoreHome');
+              if (live) live.textContent = String(rounded);
+              if (navigator.vibrate) try { navigator.vibrate(6); } catch {}
+            } else if (side === 'away' && rounded !== lastA) {
+              lastA = rounded; ML.scoreAway = rounded;
+              const live = document.getElementById('mlScoreAway');
+              if (live) live.textContent = String(rounded);
+              if (navigator.vibrate) try { navigator.vibrate(6); } catch {}
+            }
+          }
+          for (let i = 0; i < items.length; i++) {
+            const dist = Math.abs(i - idxFloat);
+            if (dist > 3.2) {
+              items[i].style.opacity = '0.04';
+              items[i].style.transform = 'scale(0.5)';
+            } else {
+              const scale = Math.max(0.54, 1 - dist * 0.16);
+              const opacity = Math.max(0.14, 1 - dist * 0.30);
+              items[i].style.transform = `scale(${scale.toFixed(3)})`;
+              items[i].style.opacity = opacity.toFixed(2);
+            }
+          }
+        };
+
+        wheelH.addEventListener('scroll', () => requestAnimationFrame(() => updateDepth(wheelH, 'home')), { passive: true });
+        wheelA.addEventListener('scroll', () => requestAnimationFrame(() => updateDepth(wheelA, 'away')), { passive: true });
+
+        const openDualWheels = () => {
+          buildWheel(wheelH, 'home');
+          buildWheel(wheelA, 'away');
+          isOpen = true;
+          entryH = ML.scoreHome; entryA = ML.scoreAway;
+          lastH = entryH; lastA = entryA;
+          pushMLHistory();
+          overlay.classList.remove('hidden');
+          overlay.classList.add('flex');
+          wheelH.scrollTop = entryH * ITEM_H;
+          wheelA.scrollTop = entryA * ITEM_H;
+          updateDepth(wheelH, 'home');
+          updateDepth(wheelA, 'away');
+        };
+
+        const closeDualWheels = () => {
+          if (!isOpen) return;
+          const finalH = Math.max(0, Math.min(MAX_SCORE, Math.round(wheelH.scrollTop / ITEM_H)));
+          const finalA = Math.max(0, Math.min(MAX_SCORE, Math.round(wheelA.scrollTop / ITEM_H)));
+          ML.scoreHome = finalH;
+          ML.scoreAway = finalA;
+          if (finalH !== entryH || finalA !== entryA) {
+            addMLLog(`Score adjusted: ${finalH}–${finalA}`, 'amber');
+          }
+          isOpen = false;
+          overlay.classList.add('hidden');
+          overlay.classList.remove('flex');
+          renderMatchCourt();
+        };
+
+        document.getElementById('mlScoreHome')?.addEventListener('click', (e) => { e.stopPropagation(); openDualWheels(); });
+        document.getElementById('mlScoreAway')?.addEventListener('click', (e) => { e.stopPropagation(); openDualWheels(); });
+        overlay.addEventListener('click', (e) => {
+          if (!wheelPair || !wheelPair.contains(e.target)) closeDualWheels();
+        });
+      })();
 
       document.getElementById('mlUndoBtn')?.addEventListener('click', () => {
-        if (!ML.history.length) return;
-        const snap = JSON.parse(ML.history.pop());
-        const dBlk = snap.disabledBlockersArr;
-        delete snap.disabledBlockersArr;
-        Object.assign(ML, snap);
-        ML.disabledBlockers = {
-          home: new Set(dBlk?.home || []),
-          away: new Set(dBlk?.away || [])
-        };
-        ML.ballTrail = [];
-        ML.pendingAttack = null;
-        ML.blockContext = null;
-        ML.lastDig = null;
-        ML.blockTouched = null;
-        ML.pointReasonAllocated = false;
-        ML.rallyStep = 'serve';
-        ML.touchCount = 0;
-        ML.activeSide = ML.serving;
-        hideMLPopup();
-        closeQuickPosPopup();
-        if (ML.serving === 'home') {
-          ML.ball = { x: MC.home.x + MC.home.w * (ML.serverX ?? 0.80), y: MC.home.y + MC.home.h + 8 };
-        } else {
-          ML.ball = { x: MC.away.x + MC.away.w * (ML.serverX ?? 0.20), y: MC.away.y - 8 };
+        if (!Array.isArray(ML.history) || !ML.history.length) {
+          showToast('Nothing to undo');
+          return;
         }
-        const trailLayer = document.getElementById('mcTrailLayer');
-        if (trailLayer) trailLayer.innerHTML = '';
-        document.querySelectorAll('.mc-trail').forEach(el => el.remove());
-        updateMLStatus(`Drag ball to serve (${ML.serving.toUpperCase()})`);
-        renderMatchCourt();
-        showToast('Undid last point');
+        const raw = ML.history.pop();
+        let isPt = false;
+        try { isPt = JSON.parse(raw)._kind === 'point'; } catch {}
+        if (isPt && Array.isArray(ML.pointHistory) && ML.pointHistory.length) {
+          ML.pointHistory.pop();
+        }
+        restoreMLSnapshot(raw, isPt ? 'Undid last point completely' : 'Undid last action');
       });
+
+      document.getElementById('mlUndoPointBtn')?.addEventListener('click', undoLastPoint);
 
       document.getElementById('mlNextSetBtn')?.addEventListener('click', () => {
         const h = ML.scoreHome, a = ML.scoreAway;
@@ -12712,43 +13198,6 @@
     })();
   </script>
 
-  <!-- Manual Score Edit Modal -->
-  <div id="mlScoreEditModal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-    <div class="w-full max-w-[280px] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-4 flex flex-col gap-3">
-      <div class="flex items-center justify-between">
-        <span id="mlScoreEditTitle" class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Edit Home Score</span>
-        <button type="button" id="mlScoreEditCloseBtn" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-xs font-bold">×</button>
-      </div>
-      <div class="flex items-center justify-center gap-3">
-        <button type="button" id="mlScoreEditMinusBtn" class="w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xl font-extrabold transition">−</button>
-        <input type="number" id="mlScoreEditInput" min="0" max="99" class="w-20 h-12 text-center text-3xl font-extrabold tabular-nums bg-slate-950 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-sky-400" />
-        <button type="button" id="mlScoreEditPlusBtn" class="w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xl font-extrabold transition">+</button>
-      </div>
-      <div class="flex items-center gap-2 pt-1">
-        <button type="button" id="mlScoreEditCancelBtn" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition">Cancel</button>
-        <button type="button" id="mlScoreEditSaveBtn" class="flex-1 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold transition">Update</button>
-      </div>
-    </div>
-  </div>
-
-
-  <!-- Substate Variation Name Modal -->
-  <div id="substateNameModal" class="fixed inset-0 z-[92] hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-    <div class="w-full max-w-[300px] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-4 flex flex-col gap-3">
-      <div class="flex items-center justify-between">
-        <span id="substateModalTitle" class="text-xs font-extrabold uppercase tracking-wider text-orange-300">New Variation</span>
-        <button type="button" id="substateModalCloseBtn" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-xs font-bold">×</button>
-      </div>
-      <div class="flex flex-col gap-1">
-        <span id="substateModalSub" class="text-[11px] text-slate-400 font-medium">Variation label (e.g., a, b, Stack)</span>
-        <input type="text" id="substateNameInput" maxlength="20" placeholder="a" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm font-bold focus:outline-none focus:border-orange-400" />
-      </div>
-      <div class="flex items-center gap-2 pt-1">
-        <button type="button" id="substateModalCancelBtn" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition">Cancel</button>
-        <button type="button" id="substateModalSaveBtn" class="flex-1 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-extrabold transition">Save</button>
-      </div>
-    </div>
-  </div>
 
 </body>
 </html>
