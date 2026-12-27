@@ -7657,7 +7657,7 @@
               const sq = createSvgEl('rect', {
                 x: b.x + c * cw, y: b.y + r * ch, width: cw, height: ch,
                 fill: 'transparent', stroke: 'rgba(255,255,255,0.32)', 'stroke-width': 1,
-                class: 'mc-grid-sq', 'data-side': side, 'data-sq': String(r * 4 + c + 1)
+                class: 'mc-grid-sq', 'data-side': side, 'data-sq': String(side === 'away' ? ((3 - r) * 4 + (3 - c) + 1) : (r * 4 + c + 1))
               });
               gridLayer.appendChild(sq);
             }
@@ -7785,6 +7785,9 @@
         if (!isInBox(p, b)) return null;
         const c = Math.min(3, Math.max(0, Math.floor(((p.x - b.x) / b.w) * 4)));
         const r = Math.min(3, Math.max(0, Math.floor(((p.y - b.y) / b.h) * 4)));
+        // Canonical NET-at-top orientation: sq 1..4 are ALWAYS at the net, 13..16 at the baseline.
+        // MC.away has its net at the bottom (r=3), so rotate 180 deg to match Away's view facing the net.
+        if (side === 'away') return (3 - r) * 4 + (3 - c) + 1;
         return r * 4 + c + 1;
       }
 
@@ -11739,7 +11742,7 @@
           ];
           return `<div style="text-align:center">
             <div style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#334155;margin-bottom:3px">${title} <span style="color:#64748b">(${tot})</span></div>
-            <svg viewBox="0 0 160 160" width="144" height="144" style="display:block;margin:0 auto;overflow:visible">
+            <svg viewBox="-8 -6 176 172" width="154" height="150" style="display:block;margin:0 auto;">
               <rect x="0" y="0" width="160" height="160" fill="#e2a569"/>
               <line x1="0" y1="53" x2="160" y2="53" stroke="#fff" stroke-width="1.5"/>
               <rect x="0" y="0" width="160" height="160" fill="none" stroke="#94a3b8" stroke-width="1"/>
@@ -11857,9 +11860,9 @@
             <div class="card"><h3>Serve</h3><table>
               <tr><td>Attempts</td><td class="num">${t.srvTot||0}</td></tr>
               <tr><td>Aces / Errors</td><td class="num">${t.srvPts||0} (${pct(t.srvPts||0,t.srvTot||0)}) / ${t.srvErr||0}</td></tr>
-              <tr><td>Origin L / M / R</td><td class="num">${orig.Left} / ${orig.Mid} / ${orig.Right} (${pct(orig.Left,oTot)}/${pct(orig.Mid,oTot)}/${pct(orig.Right,oTot)})</td></tr>
+              <tr><td style="white-space:nowrap">Origin L/M/R</td><td class="num">${orig.Left} / ${orig.Mid} / ${orig.Right} (${pct(orig.Left,oTot)}/${pct(orig.Mid,oTot)}/${pct(orig.Right,oTot)})</td></tr>
               <tr><td>F / JF / J / H</td><td class="num">${st.F?.tot||0} / ${st.JF?.tot||0} / ${st.J?.tot||0} / ${st.H?.tot||0}</td></tr>
-              <tr><td>Aces (F/JF/J/H)</td><td class="num">${st.F?.ace||0} / ${st.JF?.ace||0} / ${st.J?.ace||0} / ${st.H?.ace||0}</td></tr>
+              <tr><td style="white-space:nowrap">Aces (F/JF/J/H)</td><td class="num">${st.F?.ace||0} / ${st.JF?.ace||0} / ${st.J?.ace||0} / ${st.H?.ace||0}</td></tr>
             </table></div>
             <div class="card"><h3>Reception</h3><table>
               <tr><td>Total</td><td class="num">${t.recTot||0}</td></tr>
@@ -11903,10 +11906,10 @@
 
           <h2 class="sec pb">Court Maps (16-Grid) & Set Distribution</h2>
           <div class="grid4" style="margin-bottom:18px">
-            ${pdf16RateGrid('Attack Landing', t.attSq || {}, 'attack', 160)}
-            ${pdf16RateGrid('Serve Landing', t.srvSq || {}, 'serve', 160)}
-            ${pdf16CountGrid('Unreceived Serves', srvMissedMap, 'rose', 160)}
-            ${pdf16CountGrid('Unreceived Attacks', attMissedMap, 'amber', 160)}
+            ${pdf16RateGrid('Attack Landing', t.attSq || {}, 'attack', 154)}
+            ${pdf16RateGrid('Serve Landing', t.srvSq || {}, 'serve', 154)}
+            ${pdf16CountGrid('Unreceived Serves', srvMissedMap, 'rose', 154)}
+            ${pdf16CountGrid('Unreceived Attacks', attMissedMap, 'amber', 154)}
           </div>
           <div class="grid3">
             ${pdfCourtDistSvg('Set Dist · All', dist, t.attDistStats || null)}
@@ -12857,42 +12860,45 @@
       // EXPORT ROTATIONS BOOK (All formations + variations by S1-S6)
       // =====================================================================
       function renderMiniCourtSvg(coords, rosterObj, rotId, title, badgeText = '') {
-        const W = 210, H = 186, pad = 10;
-        const cw = W - pad * 2, ch = H - pad * 2 - 18;
-        const topY = pad + 18;
+        // Generous free-zone padding around the playing court so out-of-court players NEVER clip!
+        const W = 220, H = 200;
+        const padX = 24, topY = 26, cw = W - padX * 2, ch = 148;
         const roleColors = { S: '#0284c7', OH: '#059669', MB: '#d97706', OP: '#e11d48', L: '#7c3aed' };
         let dots = '';
-        const zMap = ROTATION_ZONES[rotId] || {};
-        const entries = Object.entries(coords || {});
-        entries.forEach(([roleKey, pt]) => {
+        Object.entries(coords || {}).forEach(([roleKey, pt]) => {
           if (!pt || typeof pt.x !== 'number' || typeof pt.y !== 'number') return;
-          const cx = pad + pt.x * cw;
-          const cy = topY + pt.y * ch;
+          const rawX = padX + pt.x * cw;
+          const rawY = topY + pt.y * ch;
+          // Clamp softly inside the outer free-zone frame so dots & labels stay 100% visible
+          const cx = Math.max(13, Math.min(W - 13, rawX));
+          const cy = Math.max(topY + 9, Math.min(H - 16, rawY));
           const baseRole = roleKey.startsWith('OH') ? 'OH' : (roleKey.startsWith('MB') ? 'MB' : roleKey);
           const col = roleColors[baseRole] || '#334155';
           const pl = rosterObj?.[roleKey];
           const label = pl?.number ? `${pl.number}` : roleKey;
-          const sub = roleKey;
           dots += `<g>
-            <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="10.5" fill="${col}" stroke="#ffffff" stroke-width="1.5"/>
-            <text x="${cx.toFixed(1)}" y="${(cy + 3.2).toFixed(1)}" text-anchor="middle" font-size="8.2" font-weight="800" fill="#ffffff" font-family="Inter,Arial,sans-serif">${label}</text>
-            <text x="${cx.toFixed(1)}" y="${(cy + 17.5).toFixed(1)}" text-anchor="middle" font-size="6.4" font-weight="700" fill="#334155" font-family="Inter,Arial,sans-serif">${sub}</text>
+            <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="9.5" fill="${col}" stroke="#ffffff" stroke-width="1.4"/>
+            <text x="${cx.toFixed(1)}" y="${(cy + 3).toFixed(1)}" text-anchor="middle" font-size="7.6" font-weight="800" fill="#ffffff" font-family="Inter,Arial,sans-serif">${label}</text>
+            <text x="${cx.toFixed(1)}" y="${(cy + 16).toFixed(1)}" text-anchor="middle" font-size="6.1" font-weight="700" fill="#334155" font-family="Inter,Arial,sans-serif">${roleKey}</text>
           </g>`;
         });
         const badgeSvg = badgeText
-          ? `<rect x="${W - pad - 42}" y="3" width="42" height="12" rx="6" fill="#fff7ed" stroke="#fdba74" stroke-width="0.8"/>
-             <text x="${W - pad - 21}" y="11.2" text-anchor="middle" font-size="6.8" font-weight="800" fill="#c2410c" font-family="Inter,Arial,sans-serif">${badgeText}</text>`
+          ? `<rect x="${W - 44}" y="4" width="38" height="12" rx="6" fill="#fff7ed" stroke="#fdba74" stroke-width="0.8"/>
+             <text x="${W - 25}" y="12.2" text-anchor="middle" font-size="6.5" font-weight="800" fill="#c2410c" font-family="Inter,Arial,sans-serif">${badgeText}</text>`
           : '';
-        return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block;width:100%;height:auto;background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;">
-          <text x="${pad}" y="12.2" font-size="8.5" font-weight="800" fill="#0f172a" font-family="Inter,Arial,sans-serif">${title}</text>
-          ${badgeSvg}
-          <rect x="${pad}" y="${topY}" width="${cw}" height="${ch}" fill="#fff7ed" stroke="#334155" stroke-width="1.6"/>
-          <line x1="${pad}" y1="${topY}" x2="${pad + cw}" y2="${topY}" stroke="#0f172a" stroke-width="2.6"/>
-          <line x1="${pad}" y1="${(topY + ch * 0.333).toFixed(1)}" x2="${pad + cw}" y2="${(topY + ch * 0.333).toFixed(1)}" stroke="#475569" stroke-width="1" stroke-dasharray="3,2"/>
-          <line x1="${(pad + cw * 0.333).toFixed(1)}" y1="${topY}" x2="${(pad + cw * 0.333).toFixed(1)}" y2="${topY + ch}" stroke="#e2e8f0" stroke-width="0.8"/>
-          <line x1="${(pad + cw * 0.666).toFixed(1)}" y1="${topY}" x2="${(pad + cw * 0.666).toFixed(1)}" y2="${topY + ch}" stroke="#e2e8f0" stroke-width="0.8"/>
-          ${dots}
-        </svg>`;
+        return `<div style="break-inside:avoid;page-break-inside:avoid;background:#f8fafc;border:1px solid #cbd5e1;border-radius:7px;overflow:hidden;">
+          <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block;width:100%;height:auto;">
+            <rect x="0" y="0" width="${W}" height="${H}" fill="#f8fafc"/>
+            <text x="8" y="13.5" font-size="8.6" font-weight="800" fill="#0f172a" font-family="Inter,Arial,sans-serif">${title}</text>
+            ${badgeSvg}
+            <rect x="${padX}" y="${topY}" width="${cw}" height="${ch}" fill="#fff7ed" stroke="#334155" stroke-width="1.4"/>
+            <line x1="${padX - 4}" y1="${topY}" x2="${padX + cw + 4}" y2="${topY}" stroke="#0f172a" stroke-width="2.4"/>
+            <line x1="${padX}" y1="${(topY + ch * 0.333).toFixed(1)}" x2="${padX + cw}" y2="${(topY + ch * 0.333).toFixed(1)}" stroke="#475569" stroke-width="0.9" stroke-dasharray="3,2"/>
+            <line x1="${(padX + cw * 0.333).toFixed(1)}" y1="${topY}" x2="${(padX + cw * 0.333).toFixed(1)}" y2="${topY + ch}" stroke="#e2e8f0" stroke-width="0.7"/>
+            <line x1="${(padX + cw * 0.666).toFixed(1)}" y1="${topY}" x2="${(padX + cw * 0.666).toFixed(1)}" y2="${topY + ch}" stroke="#e2e8f0" stroke-width="0.7"/>
+            ${dots}
+          </svg>
+        </div>`;
       }
 
       function buildRotationsExportHtml(formId) {
@@ -12905,17 +12911,17 @@
 
         ROTATION_SEQUENCE.forEach((rotId, rIdx) => {
           const zMap = ROTATION_ZONES[rotId] || {};
-          const zoneStrip = [4,3,2,5,6,1].map(z => `<span style="padding:2px 6px;border-radius:4px;background:#f1f5f9;font-size:8.5px;font-weight:700;color:#334155;">Z${z}: ${zMap[z] || '-'}</span>`).join(' ');
+          const zoneStrip = [4,3,2,5,6,1].map(z => `<span style="padding:2px 5px;border-radius:4px;background:#f1f5f9;font-size:8px;font-weight:700;color:#334155;">Z${z}: ${zMap[z] || '-'}</span>`).join(' ');
           let phaseCards = '';
           STATES.forEach(st => {
             const coords = fsObj.formations?.[rotId]?.[st.id]
               || (st.id.startsWith('oos_') ? buildDefaultOOSCover(rotId, st.id)
                   : st.id === 'setter_first' ? buildDefaultSetterFirst(rotId)
                   : buildDefaultNeutralDefense(rotId));
-            phaseCards += `<div>${renderMiniCourtSvg(coords, rosterObj, rotId, st.short || st.label)}</div>`;
+            phaseCards += renderMiniCourtSvg(coords, rosterObj, rotId, st.short || st.label);
           });
 
-          // Include any custom substates / variations for this rotation
+          // Include any custom substates / variations for this rotation cleanly without splitting across pages
           const subGroups = getAllSubstatesForRotation(formId, rotId);
           let varHtml = '';
           if (subGroups.length) {
@@ -12923,24 +12929,24 @@
             subGroups.forEach(({ phaseId, list }) => {
               const stMeta = getStateMeta(phaseId);
               list.forEach(item => {
-                varCards += `<div>${renderMiniCourtSvg(item.coords, rosterObj, rotId, `${stMeta.short || phaseId}: ${item.label}`, 'VAR')}</div>`;
+                varCards += renderMiniCourtSvg(item.coords, rosterObj, rotId, `${stMeta.short || phaseId}: ${item.label}`, 'VAR');
               });
             });
-            varHtml = `<div style="margin-top:8px;">
-              <div style="font-size:9px;font-weight:800;color:#c2410c;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:4px;">Variations / Substates (${rotId})</div>
-              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">${varCards}</div>
+            varHtml = `<div style="margin-top:8px;break-inside:avoid;page-break-inside:avoid;">
+              <div style="font-size:8.5px;font-weight:800;color:#c2410c;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:4px;">Variations / Substates (${rotId})</div>
+              <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">${varCards}</div>
             </div>`;
           }
 
-          pagesHtml += `<section style="${rIdx > 0 ? 'page-break-before:always;' : ''}padding-bottom:8px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #0f172a;padding-bottom:5px;margin-bottom:8px;">
+          pagesHtml += `<section style="${rIdx > 0 ? 'page-break-before:always;' : ''}break-inside:avoid;page-break-inside:avoid;padding-bottom:6px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #0f172a;padding-bottom:5px;margin-bottom:7px;">
               <div>
-                <div style="font-size:15px;font-weight:900;color:#0f172a;">${name} — ${rotId}</div>
-                <div style="font-size:8.5px;color:#64748b;font-weight:600;">Exported ${dateStr} · All formations &amp; variations</div>
+                <div style="font-size:14px;font-weight:900;color:#0f172a;">${name} — ${rotId}</div>
+                <div style="font-size:8px;color:#64748b;font-weight:600;">Exported ${dateStr} · All formations &amp; variations</div>
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:3px;justify-content:flex-end;">${zoneStrip}</div>
             </div>
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">${phaseCards}</div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">${phaseCards}</div>
             ${varHtml}
           </section>`;
         });
@@ -13420,5 +13426,7 @@
       return { enterApp, isReady: () => ready };
     })();
   </script>
+
+
 </body>
 </html>
