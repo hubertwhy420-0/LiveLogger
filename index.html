@@ -1383,8 +1383,6 @@
             </div>
           </div>
 
-          <!-- 7 Keyframe States for Active Formation Folder -->
-          <div class="flex flex-wrap items-center justify-center gap-1.5 pt-2 border-t border-slate-100" id="editorStateTabs"></div>
           <!-- Substate / Variation selector for current Rotation + State -->
           <div id="editorSubstateBar" class="flex flex-wrap items-center justify-center gap-1.5 pt-1.5 border-t border-slate-800/70"></div>
         </div>
@@ -1422,6 +1420,11 @@
               </div>
             </div>
           </div>
+
+          <!-- Right Sidebar: States Menu (single column: Reception, Defense, Offense, Cover) -->
+          <aside class="w-full lg:w-[132px] shrink-0 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-2 flex flex-col gap-1.5">
+            <div id="editorStateTabs" class="flex flex-col gap-2"></div>
+          </aside>
         </div>
 
         <!-- Fault-Only Overlap Alert Popup (placed below editor so it never shifts the court) -->
@@ -5001,24 +5004,43 @@
           rotSel.appendChild(b);
         });
 
-        // State tabs
+        // State tabs (single-column right sidebar grouped: Reception, Defense, Offense, Cover)
         const tabs = document.getElementById('editorStateTabs');
         tabs.innerHTML = '';
-        STATES.forEach(s => {
-          const b = document.createElement('button');
-          b.textContent = s.label;
-          b.className = `px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
-            E.phase === s.id
-              ? 'bg-sky-500 text-white border-sky-400 shadow-sm'
-              : 'bg-slate-50 text-slate-300 border-slate-200 hover:bg-slate-100'
-          }`;
-          b.addEventListener('click', () => {
-            if (state.formations[E.rotation]?.[E.phase]) E.prevPositions = JSON.parse(JSON.stringify(state.formations[E.rotation][E.phase]));
-            E.phase = s.id;
-            E.substateId = null;
-            renderEditor();
+        const STATE_GROUPS = [
+          { title: 'Reception', accent: 'text-sky-400',     ids: ['reception'] },
+          { title: 'Defense',   accent: 'text-amber-400',   ids: ['neutral_def', 'def_oh', 'def_mb', 'def_op', 'def_pipe'] },
+          { title: 'Offense',   accent: 'text-indigo-400',  ids: ['sideout', 'setter_first'] },
+          { title: 'Cover',     accent: 'text-emerald-400', ids: ['oos_oh', 'oos_ohbr', 'oos_op'] }
+        ];
+        STATE_GROUPS.forEach(grp => {
+          const grpEl = document.createElement('div');
+          grpEl.className = 'flex flex-col gap-1';
+          const hdr = document.createElement('div');
+          hdr.className = `text-[8px] font-extrabold uppercase tracking-wider px-1 ${grp.accent}`;
+          hdr.textContent = grp.title;
+          grpEl.appendChild(hdr);
+          grp.ids.forEach(id => {
+            const s = STATES.find(x => x.id === id);
+            if (!s) return;
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = s.short || s.label;
+            b.title = s.label;
+            b.className = `w-full text-left px-2 py-1 rounded-lg text-[11px] leading-tight font-semibold border whitespace-nowrap truncate transition ${
+              E.phase === s.id
+                ? 'bg-sky-600 text-white border-sky-400 shadow-sm'
+                : 'bg-slate-50 text-slate-300 border-slate-200 hover:bg-slate-100'
+            }`;
+            b.addEventListener('click', () => {
+              if (state.formations[E.rotation]?.[E.phase]) E.prevPositions = JSON.parse(JSON.stringify(state.formations[E.rotation][E.phase]));
+              E.phase = s.id;
+              E.substateId = null;
+              renderEditor();
+            });
+            grpEl.appendChild(b);
           });
-          tabs.appendChild(b);
+          tabs.appendChild(grpEl);
         });
 
         // Layers
@@ -11931,214 +11953,222 @@
           <script>window.onload=()=>window.print();<\/script>
         </body></html>`;
       }
+      function isIOSOrTouchMac() {
+        const ua = navigator.userAgent || '';
+        return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      }
+
       function ensureHtml2Pdf() {
         if (window.html2pdf) return Promise.resolve(true);
         return new Promise((resolve) => {
           const s = document.createElement('script');
           s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
           s.async = true;
-          const timer = setTimeout(() => resolve(false), 6000);
+          const timer = setTimeout(() => resolve(false), 12000);
           s.onload = () => { clearTimeout(timer); resolve(!!window.html2pdf); };
           s.onerror = () => { clearTimeout(timer); resolve(false); };
           document.head.appendChild(s);
         });
       }
 
-      async function downloadMatchReportPdf({ rec, side, fs, setFilterLabel, notify }) {
-        const notifyFn = notify || ((msg) => { if (typeof showToast === 'function') showToast(msg); });
-        const safeName = `${(rec.name || 'match').replace(/[^a-zA-Z0-9_-]+/g, '_')}_${side}_${setFilterLabel.replace(/[^a-zA-Z0-9]+/g, '_')}`;
-        const fullHtml = buildComprehensivePdfHtml({ rec, side, fs, setFilterLabel })
-          .replace('<script>window.onload=()=>window.print();<\/script>', '');
-
-        notifyFn('Preparing PDF download…');
-        const hasLib = await ensureHtml2Pdf();
-
-        if (hasLib) {
-          const parser = new DOMParser();
-          const doc = parser.parseFromString(fullHtml, 'text/html');
-          const styleText = doc.querySelector('style')?.textContent || '';
-
-          // Mount ON-SCREEN pinned at (0,0) with block layout (no flex centering!) to prevent horizontal shifting
-          const prevScrollY = window.scrollY || 0;
-          const prevScrollX = window.scrollX || 0;
-          window.scrollTo(0, 0);
-          const overlay = document.createElement('div');
-          overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:20050;background:#ffffff;overflow:auto;display:block;margin:0;padding:0;';
-
-          const statusBar = document.createElement('div');
-          statusBar.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:20060;background:#0f172a;color:#ffffff;padding:8px 14px;border-radius:999px;font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:700;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,0.35);';
-          statusBar.innerHTML = '<span>Generating PDF…</span><button type="button" style="background:#334155;color:#fff;border:0;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;">Close</button>';
-          statusBar.querySelector('button').addEventListener('click', () => { overlay.remove(); statusBar.remove(); });
-
-          const host = document.createElement('div');
-          host.style.cssText = 'position:relative;left:0;top:0;margin:0;width:748px;min-height:100px;background:#ffffff;color:#0f172a;padding:10px;box-sizing:border-box;opacity:1;overflow:hidden;';
-          host.innerHTML = `<style>${styleText}</style>${doc.body.innerHTML}`;
-
-          overlay.appendChild(host);
-          document.body.appendChild(overlay);
-          document.body.appendChild(statusBar);
-
-          // Wait two animation frames so browser paints all text, tables, and inline SVGs
-          await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 120))));
-
+      function printHtmlViaIframe(fullHtml) {
+        const ifr = document.createElement('iframe');
+        ifr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none;';
+        document.body.appendChild(ifr);
+        const idoc = ifr.contentDocument || ifr.contentWindow?.document;
+        if (!idoc) { ifr.remove(); return false; }
+        idoc.open();
+        idoc.write(fullHtml);
+        idoc.close();
+        setTimeout(() => {
           try {
-            await window.html2pdf().set({
-              margin: [6, 6, 6, 6],
-              filename: `${safeName}.pdf`,
-              image: { type: 'jpeg', quality: 0.94 },
-              html2canvas: {
-                scale: 2,
-                useCORS: true,
-                allowTaint: true,
-                backgroundColor: '#ffffff',
-                x: 0,
-                y: 0,
-                scrollX: 0,
-                scrollY: 0,
-                width: 748,
-                windowWidth: 748
-              },
-              jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-              pagebreak: { mode: ['css', 'legacy'] }
-            }).from(host).save();
-            notifyFn(`Downloaded ${safeName}.pdf`);
-          } catch (err) {
-            const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = `${safeName}_report.html`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-            notifyFn(`Saved ${safeName}_report.html to device`);
-          } finally {
-            setTimeout(() => { overlay.remove(); statusBar.remove(); window.scrollTo(prevScrollX, prevScrollY); }, 180);
-          }
-          return;
-        }
+            ifr.contentWindow?.focus();
+            ifr.contentWindow?.print();
+          } catch {}
+          setTimeout(() => ifr.remove(), 1200);
+        }, 250);
+        return true;
+      }
 
-        const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+      function triggerBlobDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `${safeName}_report.html`;
+        a.href = url;
+        a.download = filename;
+        a.rel = 'noopener';
         document.body.appendChild(a);
         a.click();
         a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-        notifyFn(`Saved ${safeName}_report.html (open to print/save PDF)`);
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
       }
 
-      // --- PDF Match Report Export (direct device download, never navigates away) ---
-      document.getElementById('recExportPdfBtn')?.addEventListener('click', () => {
-        const rec = curRecObj;
-        if (!rec) return;
-        const fs = getRecordStatsForFilter(rec, curRecSetFilter);
-        const setFilterLabel = curRecSetFilter === 'ALL' ? 'Whole Game' : 'Set ' + curRecSetFilter;
-        downloadMatchReportPdf({ rec, side: curRecSide, fs, setFilterLabel, notify: showToast });
-      });
+      function showPdfActionBar({ pdfBlob, fullHtml, safeName, notifyFn, onClose }) {
+        const bar = document.createElement('div');
+        bar.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:20080;background:#0f172a;border:1px solid #334155;color:#f8fafc;padding:8px 12px;border-radius:999px;font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:700;display:flex;align-items:center;gap:8px;box-shadow:0 12px 32px rgba(0,0,0,0.45);max-width:calc(100vw - 24px);flex-wrap:wrap;justify-content:center;';
+        const btnBase = 'border:0;border-radius:999px;padding:6px 12px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;';
+        const filename = `${safeName}.pdf`;
+        let canShareFile = false;
+        let pdfFile = null;
+        if (pdfBlob) {
+          try {
+            pdfFile = new File([pdfBlob], filename, { type: 'application/pdf' });
+            canShareFile = !!(navigator.canShare && navigator.canShare({ files: [pdfFile] }));
+          } catch {}
+        }
 
-      // Mark backup done on JSON export too
-      document.getElementById('exportRecordsBtn')?.addEventListener('click', () => {
-        const blob = new Blob([JSON.stringify({ updatedAt: new Date().toISOString(), matches: loadRecords() }, null, 2)], { type: 'application/json' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `livelogger_matches_${new Date().toISOString().slice(0,10)}.json`;
-        a.click();
-        URL.revokeObjectURL(a.href);
-        markBackupDone('JSON export confirmed');
-        showToast('Exported matches JSON & updated backup status');
-      });
+        const label = document.createElement('span');
+        label.textContent = pdfBlob ? 'PDF Ready' : 'Print Preview Ready';
+        label.style.cssText = 'color:#94a3b8;padding:0 4px;';
+        bar.appendChild(label);
 
-      function setGhScopeUI(scope) {
-        curGhScope = scope;
-        document.querySelectorAll('[data-gh-scope]').forEach(btn => {
-          const act = btn.dataset.ghScope === scope;
-          btn.className = `py-1 rounded-lg text-[10px] font-bold transition ${act ? 'bg-sky-600 text-white' : 'text-slate-400 hover:text-white'}`;
+        if (canShareFile && pdfFile) {
+          const shareBtn = document.createElement('button');
+          shareBtn.type = 'button';
+          shareBtn.textContent = 'Share / Save PDF';
+          shareBtn.style.cssText = `${btnBase}background:#0284c7;color:#fff;`;
+          // Runs synchronously inside tap gesture — never blocked by iPadOS WebKit!
+          shareBtn.addEventListener('click', async () => {
+            try {
+              await navigator.share({ files: [pdfFile], title: filename });
+              notifyFn(`Shared ${filename}`);
+            } catch (err) {
+              if (err?.name !== 'AbortError') {
+                triggerBlobDownload(pdfBlob, filename);
+                notifyFn(`Downloaded ${filename}`);
+              }
+            }
+          });
+          bar.appendChild(shareBtn);
+        }
+
+        if (pdfBlob) {
+          const dlBtn = document.createElement('button');
+          dlBtn.type = 'button';
+          dlBtn.textContent = 'Download';
+          dlBtn.style.cssText = `${btnBase}background:#059669;color:#fff;`;
+          dlBtn.addEventListener('click', () => {
+            triggerBlobDownload(pdfBlob, filename);
+            notifyFn(`Downloaded ${filename}`);
+          });
+          bar.appendChild(dlBtn);
+        }
+
+        const printBtn = document.createElement('button');
+        printBtn.type = 'button';
+        printBtn.textContent = 'Print / Save PDF';
+        printBtn.style.cssText = `${btnBase}background:#334155;color:#fff;`;
+        printBtn.addEventListener('click', () => {
+          printHtmlViaIframe(fullHtml);
         });
+        bar.appendChild(printBtn);
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.textContent = 'Close';
+        closeBtn.style.cssText = `${btnBase}background:#1e293b;color:#cbd5e1;border:1px solid #334155;`;
+        closeBtn.addEventListener('click', () => {
+          bar.remove();
+          if (typeof onClose === 'function') onClose();
+        });
+        bar.appendChild(closeBtn);
+
+        document.body.appendChild(bar);
+        return bar;
       }
-      function openGhModal(scope = 'all') {
-        const cfg = loadGhCfg();
-        document.getElementById('ghOwnerInput').value = cfg.owner || '';
-        document.getElementById('ghRepoInput').value = cfg.repo || '';
-        document.getElementById('ghBranchInput').value = cfg.branch || 'main';
-        document.getElementById('ghPathInput').value = cfg.path || 'data/livelogger_matches.json';
-        document.getElementById('ghRotPathInput').value = cfg.rotPath || 'data/livelogger_rotations.json';
-        document.getElementById('ghRosPathInput').value = cfg.rosPath || 'data/livelogger_rosters.json';
-        document.getElementById('ghTokenInput').value = cfg.token || '';
-        const sw = document.getElementById('ghAutoSyncToggle');
-        if (sw) sw.setAttribute('aria-checked', String(cfg.autoSync !== false));
-        const st = document.getElementById('ghSyncStatus');
-        if (st) st.classList.add('hidden');
-        setGhScopeUI(scope);
-        const m = document.getElementById('ghSyncModal');
-        m.classList.remove('hidden'); m.classList.add('flex');
-        if (window.lucide) lucide.createIcons();
+
+      async function saveHtmlAsPdfUniversal({ fullHtml, safeName, notify }) {
+        const notifyFn = notify || ((msg) => { if (typeof showToast === 'function') showToast(msg); });
+        const cleanHtml = String(fullHtml || '').replace('<script>window.onload=()=>window.print();<\/script>', '');
+        const isIOS = isIOSOrTouchMac();
+        const isMobile = isIOS || /Android/i.test(navigator.userAgent || '');
+        const filename = `${safeName}.pdf`;
+
+        notifyFn('Preparing PDF…');
+        const hasLib = await ensureHtml2Pdf();
+
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(cleanHtml, 'text/html');
+        const styleText = doc.querySelector('style')?.textContent || '';
+
+        const prevScrollY = window.scrollY || 0;
+        const prevScrollX = window.scrollX || 0;
+        window.scrollTo(0, 0);
+
+        const overlay = document.createElement('div');
+        overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:20050;background:#ffffff;overflow:auto;display:block;margin:0;padding:0;padding-top:64px;';
+        const host = document.createElement('div');
+        host.style.cssText = 'position:relative;left:0;top:0;margin:0;width:748px;min-height:100px;background:#ffffff;color:#0f172a;padding:10px;box-sizing:border-box;opacity:1;overflow:hidden;';
+        host.innerHTML = `<style>${styleText}</style>${doc.body.innerHTML}`;
+        overlay.appendChild(host);
+        document.body.appendChild(overlay);
+
+        const cleanup = () => {
+          overlay.remove();
+          window.scrollTo(prevScrollX, prevScrollY);
+        };
+
+        // Offline / CDN-blocked fallback: direct offline Print / Save as PDF works on every OS & device
+        if (!hasLib) {
+          notifyFn('Offline mode — use Print / Save PDF');
+          showPdfActionBar({ pdfBlob: null, fullHtml: cleanHtml, safeName, notifyFn, onClose: cleanup });
+          return;
+        }
+
+        const statusBar = document.createElement('div');
+        statusBar.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:20070;background:#0f172a;color:#ffffff;padding:8px 14px;border-radius:999px;font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:700;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,0.35);';
+        statusBar.innerHTML = '<span>Generating PDF…</span>';
+        document.body.appendChild(statusBar);
+
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, isIOS ? 220 : 120))));
+
+        try {
+          // Safe canvas scale for WebKit (iPadOS/iOS caps single-canvas area tightly)
+          const canvasScale = isIOS ? 1.35 : 2;
+          const worker = window.html2pdf().set({
+            margin: [6, 6, 6, 6],
+            filename,
+            image: { type: 'jpeg', quality: isIOS ? 0.90 : 0.94 },
+            html2canvas: {
+              scale: canvasScale,
+              useCORS: true,
+              allowTaint: true,
+              backgroundColor: '#ffffff',
+              x: 0,
+              y: 0,
+              scrollX: 0,
+              scrollY: 0,
+              width: 748,
+              windowWidth: 748
+            },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+            pagebreak: { mode: ['css', 'legacy'] }
+          }).from(host);
+
+          const pdfBlob = await worker.outputPdf('blob');
+          statusBar.remove();
+
+          if (isMobile) {
+            // Keep preview open with direct-tap Share / Save / Download / Print buttons (preserves iPadOS user gesture!)
+            notifyFn('Tap Share / Save PDF to save');
+            showPdfActionBar({ pdfBlob, fullHtml: cleanHtml, safeName, notifyFn, onClose: cleanup });
+          } else {
+            // Desktop: immediate download + clean close
+            triggerBlobDownload(pdfBlob, filename);
+            notifyFn(`Downloaded ${filename}`);
+            setTimeout(cleanup, 160);
+          }
+        } catch (err) {
+          statusBar.remove();
+          notifyFn('Direct PDF failed — use Print / Save PDF');
+          showPdfActionBar({ pdfBlob: null, fullHtml: cleanHtml, safeName, notifyFn, onClose: cleanup });
+        }
       }
-      document.querySelectorAll('[data-gh-scope]').forEach(btn => {
-        btn.addEventListener('click', () => setGhScopeUI(btn.dataset.ghScope));
-      });
-      document.getElementById('openGhSyncBtn')?.addEventListener('click', () => openGhModal('matches'));
-      document.getElementById('openGhRotBtn')?.addEventListener('click', () => openGhModal('rotations'));
-      document.getElementById('openGhRosBtn')?.addEventListener('click', () => openGhModal('rosters'));
-      document.getElementById('homeSaveAllBtn')?.addEventListener('click', async () => {
-        if (!isGhReady()) { openGhModal('all'); return; }
-        await ghPushScope('all', false);
-      });
-      document.getElementById('closeGhSyncBtn')?.addEventListener('click', () => {
-        const m = document.getElementById('ghSyncModal');
-        m.classList.add('hidden'); m.classList.remove('flex');
-      });
-      const readGhInputs = () => ({
-        owner: document.getElementById('ghOwnerInput').value.trim(),
-        repo: document.getElementById('ghRepoInput').value.trim(),
-        branch: document.getElementById('ghBranchInput').value.trim() || 'main',
-        path: document.getElementById('ghPathInput').value.trim() || 'data/livelogger_matches.json',
-        rotPath: document.getElementById('ghRotPathInput').value.trim() || 'data/livelogger_rotations.json',
-        rosPath: document.getElementById('ghRosPathInput').value.trim() || 'data/livelogger_rosters.json',
-        token: document.getElementById('ghTokenInput').value.trim(),
-        autoSync: document.getElementById('ghAutoSyncToggle')?.getAttribute('aria-checked') === 'true'
-      });
-      bindSwitch('ghAutoSyncToggle', (v) => {
-        const cfg = loadGhCfg(); cfg.autoSync = v; saveGhCfg(cfg);
-      });
-      document.getElementById('ghSaveCfgBtn')?.addEventListener('click', () => {
-        saveGhCfg(readGhInputs());
-        setGhStatus('GitHub config saved locally ✓');
-      });
-      document.getElementById('ghPullBtn')?.addEventListener('click', () => {
-        saveGhCfg(readGhInputs());
-        ghPullScope(curGhScope);
-      });
-      document.getElementById('ghPushBtn')?.addEventListener('click', () => {
-        saveGhCfg(readGhInputs());
-        ghPushScope(curGhScope, false);
-      });
-      updateGhIndicator();
 
-      // Cursor-reactive tilt, spotlight glare & parallax on homepage buttons
-      document.querySelectorAll('.home-tile').forEach(tile => {
-        tile.addEventListener('pointermove', (e) => {
-          const rect = tile.getBoundingClientRect();
-          const x = e.clientX - rect.left;
-          const y = e.clientY - rect.top;
-          const nx = (x / rect.width) - 0.5;   // -0.5 .. 0.5
-          const ny = (y / rect.height) - 0.5;
-          tile.classList.add('is-tilting');
-          tile.style.setProperty('--px', `${(nx * 12).toFixed(1)}px`);
-          tile.style.setProperty('--py', `${(ny * 10).toFixed(1)}px`);
-          const tx = (nx * 6).toFixed(1);
-          const ty = (ny * 6).toFixed(1);
-          tile.style.transform = `perspective(950px) translate3d(${tx}px, ${ty}px, 0) rotateX(${(-ny * 6.5).toFixed(2)}deg) rotateY(${(nx * 6.5).toFixed(2)}deg) scale(1.012)`;
-        });
-        tile.addEventListener('pointerleave', () => {
-          tile.classList.remove('is-tilting');
-          tile.style.setProperty('--px', '0px');
-          tile.style.setProperty('--py', '0px');
-          tile.style.transform = '';
-        });
-      });
-
+      async function downloadMatchReportPdf({ rec, side, fs, setFilterLabel, notify }) {
+        const safeName = `${(rec.name || 'match').replace(/[^a-zA-Z0-9_-]+/g, '_')}_${side}_${setFilterLabel.replace(/[^a-zA-Z0-9]+/g, '_')}`;
+        const fullHtml = buildComprehensivePdfHtml({ rec, side, fs, setFilterLabel });
+        await saveHtmlAsPdfUniversal({ fullHtml, safeName, notify });
+      }
 
       // =====================================================================
       // QML-INSPIRED INTERACTION BEHAVIORS (Ripple, Score Bump, Stagger)
@@ -12965,60 +12995,7 @@
         if (!fsObj) { showToast('No formation set selected'); return; }
         const safeName = `${(fsObj.name || 'rotations').replace(/[^a-zA-Z0-9_-]+/g, '_')}_S1_S6`;
         const fullHtml = buildRotationsExportHtml(formId);
-
-        showToast('Preparing Rotations PDF…');
-        const hasLib = await ensureHtml2Pdf();
-        if (hasLib) {
-          const parser = new DOMParser();
-          const doc = parser.parseFromString(fullHtml, 'text/html');
-          const styleText = doc.querySelector('style')?.textContent || '';
-          const prevScrollY = window.scrollY || 0;
-          const prevScrollX = window.scrollX || 0;
-          window.scrollTo(0, 0);
-
-          const overlay = document.createElement('div');
-          overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:20050;background:#ffffff;overflow:auto;display:block;margin:0;padding:0;';
-          const host = document.createElement('div');
-          host.style.cssText = 'position:relative;left:0;top:0;margin:0;width:748px;background:#ffffff;color:#0f172a;padding:10px;box-sizing:border-box;opacity:1;overflow:hidden;';
-          host.innerHTML = `<style>${styleText}</style>${doc.body.innerHTML}`;
-          overlay.appendChild(host);
-          document.body.appendChild(overlay);
-
-          await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 150))));
-          try {
-            await window.html2pdf().set({
-              margin: [6, 6, 6, 6],
-              filename: `${safeName}.pdf`,
-              image: { type: 'jpeg', quality: 0.94 },
-              html2canvas: { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff', x: 0, y: 0, scrollX: 0, scrollY: 0, width: 748, windowWidth: 748 },
-              jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-              pagebreak: { mode: ['css', 'legacy'] }
-            }).from(host).save();
-            showToast(`Exported ${safeName}.pdf`);
-          } catch (err) {
-            const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = `${safeName}.html`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-            showToast(`Saved ${safeName}.html`);
-          } finally {
-            setTimeout(() => { overlay.remove(); window.scrollTo(prevScrollX, prevScrollY); }, 180);
-          }
-          return;
-        }
-        const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `${safeName}.html`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-        showToast(`Saved ${safeName}.html (print to PDF)`);
+        await saveHtmlAsPdfUniversal({ fullHtml, safeName });
       }
 
       document.getElementById('exportRotationsBtn')?.addEventListener('click', exportActiveRotationsPdf);
