@@ -1061,6 +1061,62 @@
     .rec-rot-row.is-selected {
       background: rgba(16, 185, 129, 0.16);
     }
+
+    .sub-drag-ghost {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      width: 46px;
+      height: 46px;
+      border-radius: 9999px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      color: #fff;
+      border: 2.5px solid #fff;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.55), 0 0 0 3px rgba(56,189,248,0.45);
+      transform: translate(-50%, -65%) scale(1.12);
+      line-height: 1;
+    }
+    .match-token.sub-drop-hover .mt-ring {
+      stroke: #38bdf8 !important;
+      stroke-width: 3.5px !important;
+      stroke-dasharray: 4 3;
+      fill: rgba(56,189,248,0.22) !important;
+    }
+    .lib-slot-chip {
+      width: 38px;
+      height: 38px;
+      border-radius: 9999px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      transition: transform .15s ease, box-shadow .15s ease, opacity .15s ease;
+      cursor: pointer;
+    }
+    .lib-slot-chip:hover { transform: scale(1.06); }
+    .lib-slot-chip.is-active {
+      box-shadow: 0 0 0 3px rgba(251,191,36,0.55), 0 0 12px rgba(251,191,36,0.35);
+    }
+    .lib-slot-chip.is-dsub-active {
+      box-shadow: 0 0 0 3px rgba(34,211,238,0.6), 0 0 12px rgba(34,211,238,0.4);
+    }
+    .lib-slot-empty {
+      width: 38px;
+      height: 38px;
+      border-radius: 9999px;
+      border: 1.5px dashed rgba(148,163,184,0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 700;
+      color: rgba(148,163,184,0.45);
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -1256,6 +1312,8 @@
 
           <!-- 7 Keyframe States for Active Formation Folder -->
           <div class="flex flex-wrap items-center justify-center gap-1.5 pt-2 border-t border-slate-100" id="editorStateTabs"></div>
+          <!-- Substate / Variation selector for current Rotation + State -->
+          <div id="editorSubstateBar" class="flex flex-wrap items-center justify-center gap-1.5 pt-1.5 border-t border-slate-800/70"></div>
         </div>
 
         <!-- Editor Main Layout: [Serve Order] | [Court] (No folder window inside editor) -->
@@ -1396,11 +1454,11 @@
               <span class="text-[11px] font-bold text-sky-400 uppercase flex items-center gap-1">
                 <span id="mlHomeServeDot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>HOME
               </span>
-              <span id="mlScoreHome" class="text-2xl font-extrabold text-white tabular-nums min-w-[28px] text-center">0</span>
+              <button type="button" id="mlScoreHome" class="text-2xl font-extrabold text-white hover:text-sky-300 tabular-nums min-w-[32px] text-center rounded-lg px-1 transition cursor-pointer" title="Tap to edit Home score">0</button>
             </div>
             <span class="text-slate-600 font-bold">:</span>
             <div class="flex items-center gap-1.5">
-              <span id="mlScoreAway" class="text-2xl font-extrabold text-white tabular-nums min-w-[28px] text-center">0</span>
+              <button type="button" id="mlScoreAway" class="text-2xl font-extrabold text-white hover:text-rose-300 tabular-nums min-w-[32px] text-center rounded-lg px-1 transition cursor-pointer" title="Tap to edit Away score">0</button>
               <span class="text-[11px] font-bold text-rose-400 uppercase flex items-center gap-1">
                 AWAY<span id="mlAwayServeDot" class="w-2 h-2 rounded-full bg-amber-400 inline-block opacity-0"></span>
               </span>
@@ -1438,17 +1496,44 @@
             <div class="flex flex-col gap-2 min-h-0 flex-1">
               <!-- Home Serving Order -->
               <div class="flex flex-col gap-1">
-                <span class="text-[9px] font-extrabold uppercase tracking-wider text-sky-400">Home Serve</span>
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-[9px] font-extrabold uppercase tracking-wider text-sky-400">Home</span>
+                  <div id="mlHomeRotBtns" class="flex items-center gap-0.5">
+                    <button type="button" id="mlHomeRotCCWBtn" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-300 flex items-center justify-center transition" title="Back-rotate Home">
+                      <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+                    </button>
+                    <button type="button" id="mlHomeRotCWBtn" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-300 flex items-center justify-center transition" title="Rotate Home">
+                      <i data-lucide="rotate-cw" class="w-3 h-3"></i>
+                    </button>
+                  </div>
+                </div>
                 <div id="mlHomeServeOrder" class="flex flex-col gap-1"></div>
+              </div>
+              <!-- Home Liberos (2 dedicated bench slots, click to swap) -->
+              <div class="flex flex-col gap-1 pt-1.5 border-t border-slate-800">
+                <span class="text-[9px] font-extrabold uppercase tracking-wider text-amber-400">Liberos</span>
+                <div id="mlHomeLiberoSlots" class="grid grid-cols-2 gap-1.5 justify-items-center py-0.5"></div>
+              </div>
+              <!-- Home 2x Swap (S ↔ OP, matches Libero 2-slot menu) -->
+              <div class="flex flex-col gap-1 pt-1.5 border-t border-slate-800">
+                <div class="flex items-center justify-between">
+                  <span class="text-[9px] font-extrabold uppercase tracking-wider text-cyan-400">2× Swap</span>
+                  <span id="mlHomeDoubleSubState" class="text-[8px] font-extrabold text-slate-500">S↔OP</span>
+                </div>
+                <div id="mlHomeDoubleSubSlots" class="grid grid-cols-2 gap-1.5 justify-items-center py-0.5"></div>
               </div>
               <!-- Home Subs (Single Column) -->
               <div class="flex flex-col gap-1.5 pt-1.5 border-t border-slate-800 min-h-0 flex-1">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-1">
                   <span class="text-[9px] font-extrabold uppercase tracking-wider text-sky-400">Subs</span>
-                  <span id="mlHomeDoubleSubPill" class="hidden px-1 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[8px] font-extrabold leading-none">2×SUB</span><span id="mlHomeSubCount" class="text-[9px] font-bold text-slate-400">0/6</span>
+                  <div class="flex items-center gap-1">
+                    <button type="button" id="mlHomeDoubleSubQuickBtn" class="px-1.5 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/45 text-cyan-200 text-[8px] font-extrabold leading-none transition" title="Home S ↔ OP Double Sub">2×Sub</button>
+                    <span id="mlHomeDoubleSubPill" class="hidden px-1 py-0.5 rounded bg-cyan-500/30 border border-cyan-300/60 text-cyan-100 text-[8px] font-extrabold leading-none">ON</span>
+                    <span id="mlHomeSubCount" class="text-[9px] font-bold text-slate-400">0/6</span>
+                  </div>
                 </div>
                 <div id="mlHomeSubTracker" class="flex flex-col gap-1 empty:hidden"></div>
-                <div id="mlHomeBench" class="flex flex-col items-center gap-1.5 overflow-y-auto flex-1 min-h-[120px] max-h-[calc(100dvh-310px)] py-1 px-0.5 no-scrollbar" style="-webkit-overflow-scrolling: touch;"></div>
+                <div id="mlHomeBench" class="flex flex-col items-center gap-1.5 overflow-y-auto flex-1 min-h-[100px] max-h-[calc(100dvh-380px)] py-1 px-0.5 no-scrollbar" style="-webkit-overflow-scrolling: touch;"></div>
               </div>
             </div>
             <div id="mlLiberoModeBox" class="pt-1.5 border-t border-slate-800 flex flex-col gap-1">
@@ -1464,6 +1549,7 @@
                 <span id="mlStatusText" class="text-slate-300 truncate">Drag ball to serve</span>
                 <button type="button" id="mlServeTypeBtn" class="px-2 py-0.5 rounded-full bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/45 text-amber-200 text-[10px] font-extrabold shrink-0 transition" title="Hold or tap to change serve type (F / JF / J / H)">JF</button>
                 <span id="mlLastEventPill" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px] font-bold hidden shrink-0"></span>
+                <div id="mlSubstateBar" class="hidden flex items-center gap-1 shrink-0 overflow-x-auto no-scrollbar"></div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button type="button" id="mlQuickStatsBtn" class="w-8 h-8 rounded-lg bg-sky-600/25 hover:bg-sky-600/40 border border-sky-400/50 text-sky-300 flex items-center justify-center transition" title="Quick Stats">
@@ -1484,7 +1570,7 @@
               <div class="h-full w-full flex items-center justify-center relative">
                 <svg id="matchCourtSvg" viewBox="0 0 480 860" class="w-auto h-full max-w-full max-h-[calc(100vh-208px)] rounded-xl select-none touch-none shadow-inner"></svg>
                 <!-- Floating contextual decision popover (IN / OUT / Touchout / Block / Deflect) -->
-                <div id="mlContextPopup" class="hidden anim-pop absolute left-1/2 top-3 -translate-x-1/2 z-20 bg-[#0b1120]/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl px-3 py-2 flex items-center gap-2"></div>
+                <div id="mlContextPopup" class="hidden anim-pop absolute left-1/2 top-3 -translate-x-1/2 z-20 bg-[#0b1120]/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl px-2.5 py-1.5 flex items-center gap-1.5 whitespace-nowrap"></div>
                 <div id="mlQuickPosPopup" class="hidden anim-pop absolute left-1/2 top-3 -translate-x-1/2 z-30 bg-[#0b1120]/95 backdrop-blur-md border border-sky-400/50 rounded-2xl shadow-2xl px-3.5 py-2.5 flex flex-col gap-2 min-w-[230px] max-w-[92%]"></div>
               </div>
             </div>
@@ -1540,14 +1626,31 @@
               </div>
               <div id="mlAwayServeOrder" class="flex flex-col gap-1"></div>
             </div>
+            <!-- Away Liberos (2 dedicated bench slots, click to swap) -->
+            <div class="flex flex-col gap-1 pt-1.5 border-t border-slate-800">
+              <span class="text-[9px] font-extrabold uppercase tracking-wider text-amber-400">Liberos</span>
+              <div id="mlAwayLiberoSlots" class="grid grid-cols-2 gap-1.5 justify-items-center py-0.5"></div>
+            </div>
+            <!-- Away 2x Swap (S ↔ OP, matches Libero 2-slot menu) -->
+            <div class="flex flex-col gap-1 pt-1.5 border-t border-slate-800">
+              <div class="flex items-center justify-between">
+                <span class="text-[9px] font-extrabold uppercase tracking-wider text-cyan-400">2× Swap</span>
+                <span id="mlAwayDoubleSubState" class="text-[8px] font-extrabold text-slate-500">S↔OP</span>
+              </div>
+              <div id="mlAwayDoubleSubSlots" class="grid grid-cols-2 gap-1.5 justify-items-center py-0.5"></div>
+            </div>
             <!-- Away Subs (Single Column) -->
             <div class="flex flex-col gap-1.5 pt-1.5 border-t border-slate-800 min-h-0 flex-1">
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-1">
                 <span class="text-[9px] font-extrabold uppercase tracking-wider text-rose-400">Subs</span>
-                <span id="mlAwayDoubleSubPill" class="hidden px-1 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[8px] font-extrabold leading-none">2×SUB</span><span id="mlAwaySubCount" class="text-[9px] font-bold text-slate-400">0/6</span>
+                <div class="flex items-center gap-1">
+                  <button type="button" id="mlAwayDoubleSubQuickBtn" class="px-1.5 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/45 text-cyan-200 text-[8px] font-extrabold leading-none transition" title="Away S ↔ OP Double Sub">2×Sub</button>
+                  <span id="mlAwayDoubleSubPill" class="hidden px-1 py-0.5 rounded bg-cyan-500/30 border border-cyan-300/60 text-cyan-100 text-[8px] font-extrabold leading-none">ON</span>
+                  <span id="mlAwaySubCount" class="text-[9px] font-bold text-slate-400">0/6</span>
+                </div>
               </div>
               <div id="mlAwaySubTracker" class="flex flex-col gap-1 empty:hidden"></div>
-              <div id="mlAwayBench" class="flex flex-col items-center gap-1.5 overflow-y-auto flex-1 min-h-[120px] max-h-[calc(100dvh-270px)] py-1 px-0.5 no-scrollbar" style="-webkit-overflow-scrolling: touch;"></div>
+              <div id="mlAwayBench" class="flex flex-col items-center gap-1.5 overflow-y-auto flex-1 min-h-[100px] max-h-[calc(100dvh-340px)] py-1 px-0.5 no-scrollbar" style="-webkit-overflow-scrolling: touch;"></div>
             </div>
           </div>
         </div>
@@ -4520,6 +4623,178 @@
         tabBtn.classList.toggle('hidden', !state.editingOpen);
       }
 
+
+      // --- SUBSTATE / VARIATION HELPERS (per rotation + phase inside formationSet) ---
+      function getSubstateKey(rotId, phaseId) { return `${rotId}__${phaseId}`; }
+      function getActiveFormationSetObj() {
+        return state.formationSets?.[state.activeFormationId] || null;
+      }
+      function getSubstatesList(formId, rotId, phaseId) {
+        const fsObj = state.formationSets?.[formId];
+        if (!fsObj?.substates) return [];
+        const arr = fsObj.substates[getSubstateKey(rotId, phaseId)];
+        return Array.isArray(arr) ? arr : [];
+      }
+      function getEditorActiveCoords() {
+        const E = state.editor;
+        if (E.substateId) {
+          const list = getSubstatesList(state.activeFormationId, E.rotation, E.phase);
+          const found = list.find(x => x.id === E.substateId);
+          if (found?.coords) return found.coords;
+          E.substateId = null;
+        }
+        return state.formations[E.rotation][E.phase];
+      }
+      function openSubstateModal({ title, sub, defaultVal, onSave }) {
+        const m = document.getElementById('substateNameModal');
+        const tEl = document.getElementById('substateModalTitle');
+        const sEl = document.getElementById('substateModalSub');
+        const inp = document.getElementById('substateNameInput');
+        if (!m || !inp) return;
+        tEl.textContent = title;
+        sEl.textContent = sub;
+        inp.value = defaultVal || '';
+        m.classList.remove('hidden'); m.classList.add('flex');
+        const close = () => { m.classList.add('hidden'); m.classList.remove('flex'); };
+        document.getElementById('substateModalCloseBtn').onclick = close;
+        document.getElementById('substateModalCancelBtn').onclick = close;
+        document.getElementById('substateModalSaveBtn').onclick = () => {
+          const val = (inp.value || '').trim();
+          if (!val) { showToast('Enter a variation label'); return; }
+          close();
+          onSave(val);
+        };
+        inp.onkeydown = (e) => {
+          if (e.key === 'Enter') document.getElementById('substateModalSaveBtn').click();
+          if (e.key === 'Escape') close();
+        };
+        setTimeout(() => { inp.focus(); inp.select(); }, 30);
+      }
+      function renderEditorSubstateBar() {
+        const bar = document.getElementById('editorSubstateBar');
+        if (!bar) return;
+        const E = state.editor;
+        const list = getSubstatesList(state.activeFormationId, E.rotation, E.phase);
+        const fsObj = getActiveFormationSetObj();
+        bar.innerHTML = '';
+
+        const lbl = document.createElement('span');
+        lbl.className = 'text-[9px] font-extrabold uppercase tracking-wider text-slate-500 mr-1';
+        lbl.textContent = 'Variations:';
+        bar.appendChild(lbl);
+
+        const baseBtn = document.createElement('button');
+        baseBtn.type = 'button';
+        baseBtn.textContent = 'Default';
+        baseBtn.className = `px-2.5 py-0.5 rounded-lg text-[10px] font-bold transition ${
+          !E.substateId ? 'bg-orange-600 text-white shadow-sm' : 'bg-slate-800/80 text-slate-400 hover:text-white border border-slate-700'
+        }`;
+        baseBtn.addEventListener('click', () => {
+          if (E.substateId) {
+            E.prevPositions = JSON.parse(JSON.stringify(getEditorActiveCoords()));
+            E.substateId = null;
+            renderEditor();
+          }
+        });
+        bar.appendChild(baseBtn);
+
+        list.forEach(item => {
+          const active = E.substateId === item.id;
+          const wrap = document.createElement('div');
+          wrap.className = 'inline-flex items-center gap-0.5';
+
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = item.label;
+          b.className = `px-2.5 py-0.5 rounded-lg text-[10px] font-bold transition ${
+            active ? 'bg-orange-500 text-white shadow-sm' : 'bg-slate-800/80 text-slate-300 hover:text-white border border-slate-700'
+          }`;
+          b.addEventListener('click', () => {
+            if (E.substateId !== item.id) {
+              E.prevPositions = JSON.parse(JSON.stringify(getEditorActiveCoords()));
+              E.substateId = item.id;
+              renderEditor();
+            }
+          });
+          wrap.appendChild(b);
+
+          if (active) {
+            const ren = document.createElement('button');
+            ren.type = 'button';
+            ren.className = 'px-1 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[9px] font-bold border border-slate-600';
+            ren.title = 'Rename variation';
+            ren.textContent = '✎';
+            ren.addEventListener('click', () => {
+              openSubstateModal({
+                title: 'Rename Variation',
+                sub: `${E.rotation} — ${getStateMeta(E.phase).label}`,
+                defaultVal: item.label,
+                onSave: (val) => {
+                  item.label = val;
+                  savePersistent();
+                  renderEditor();
+                  showToast(`Renamed to "${val}"`);
+                }
+              });
+            });
+            wrap.appendChild(ren);
+
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'px-1 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 text-[9px] font-bold border border-rose-400/35';
+            del.title = 'Delete variation';
+            del.textContent = '×';
+            del.addEventListener('click', () => {
+              confirmAction(
+                `Delete variation "${item.label}"?`,
+                `Removes this variation from ${E.rotation} — ${getStateMeta(E.phase).label}.`,
+                () => {
+                  const key = getSubstateKey(E.rotation, E.phase);
+                  fsObj.substates[key] = list.filter(x => x.id !== item.id);
+                  if (!fsObj.substates[key].length) delete fsObj.substates[key];
+                  E.substateId = null;
+                  savePersistent();
+                  renderEditor();
+                  showToast(`Deleted variation "${item.label}"`);
+                }
+              );
+            });
+            wrap.appendChild(del);
+          }
+          bar.appendChild(wrap);
+        });
+
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'px-2 py-0.5 rounded-lg bg-orange-500/15 hover:bg-orange-500/30 border border-orange-400/40 text-orange-300 text-[10px] font-extrabold transition';
+        addBtn.textContent = '+ Variation';
+        addBtn.title = 'Clone current positions into a new variation (e.g. a, b)';
+        addBtn.addEventListener('click', () => {
+          if (!fsObj) { showToast('No active formation set'); return; }
+          const letters = ['a', 'b', 'c', 'd', 'e', 'f'];
+          const used = new Set(list.map(x => x.label.toLowerCase()));
+          const suggested = letters.find(l => !used.has(l)) || `v${list.length + 1}`;
+          openSubstateModal({
+            title: 'New Variation',
+            sub: `${E.rotation} — ${getStateMeta(E.phase).label}`,
+            defaultVal: suggested,
+            onSave: (val) => {
+              if (!fsObj.substates) fsObj.substates = {};
+              const key = getSubstateKey(E.rotation, E.phase);
+              if (!Array.isArray(fsObj.substates[key])) fsObj.substates[key] = [];
+              const id = 'sub_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+              const cloneCoords = JSON.parse(JSON.stringify(getEditorActiveCoords()));
+              fsObj.substates[key].push({ id, label: val, coords: cloneCoords });
+              E.substateId = id;
+              savePersistent();
+              renderEditor();
+              showToast(`Added variation "${val}" — drag players to customize`);
+            }
+          });
+        });
+        bar.appendChild(addBtn);
+      }
+
       function updateEditorGuidesAndReadouts() {
         const E = state.editor;
         if (!state.formations[E.rotation]) state.formations[E.rotation] = buildAllDefaultFormations()[E.rotation];
@@ -4532,7 +4807,7 @@
             E.phase.startsWith('oos_') ? buildDefaultOOSCover(E.rotation, E.phase) :
             buildDefaultNeutralDefense(E.rotation);
         }
-        const coords = state.formations[E.rotation][E.phase];
+        const coords = getEditorActiveCoords();
         const showOverlap = E.showGuides && (E.phase === 'reception');
         renderOverlapGuides(document.getElementById('edGuidesLayer'), ED_BOX, E.rotation, coords, showOverlap);
 
@@ -4565,7 +4840,8 @@
 
       function renderEditor() {
         const E = state.editor;
-        document.getElementById('editorCourtTitle').textContent = `${E.rotation} — ${getStateMeta(E.phase).label}`;
+        const _curSub = E.substateId ? getSubstatesList(state.activeFormationId, E.rotation, E.phase).find(x => x.id === E.substateId) : null;
+        document.getElementById('editorCourtTitle').textContent = `${E.rotation} — ${getStateMeta(E.phase).label}${_curSub ? ' (' + _curSub.label + ')' : ''}`;
         // compare panel hidden
 
         // Rotation selector
@@ -4579,6 +4855,7 @@
           }`;
           b.addEventListener('click', () => {
             E.rotation = r;
+            E.substateId = null;
             E.prevPositions = null;
             renderEditor();
           });
@@ -4599,13 +4876,15 @@
           b.addEventListener('click', () => {
             if (state.formations[E.rotation]?.[E.phase]) E.prevPositions = JSON.parse(JSON.stringify(state.formations[E.rotation][E.phase]));
             E.phase = s.id;
+            E.substateId = null;
             renderEditor();
           });
           tabs.appendChild(b);
         });
 
         // Layers
-        const currCoords = state.formations[E.rotation][E.phase];
+        const currCoords = getEditorActiveCoords();
+        renderEditorSubstateBar();
         renderZoneLabels(document.getElementById('edZonesLayer'), ED_BOX, E.showZones);
         renderTrails(document.getElementById('edTrailsLayer'), ED_BOX, E.prevPositions, currCoords, E.showTrails);
         renderTokens(document.getElementById('edTokensLayer'), ED_BOX, E.rotation, currCoords, {
@@ -5369,12 +5648,19 @@
         });
         return out;
       }
+      function makeEmptySideStats() {
+        return { team: makeEmptyTeamStats(), indv: {}, rotStats: makeEmptyRotStats() };
+      }
       function captureCompletedSetStats(setNum) {
         const key = String(setNum);
         if (!ML.bySet) ML.bySet = {};
+        ensureRotStats(ML.stats.home);
+        ensureRotStats(ML.stats.away);
+        const baseH = ML.setBaselineStats?.home || makeEmptySideStats();
+        const baseA = ML.setBaselineStats?.away || makeEmptySideStats();
         ML.bySet[key] = {
-          home: diffNumericObj(ML.stats.home, ML.setBaselineStats?.home),
-          away: diffNumericObj(ML.stats.away, ML.setBaselineStats?.away)
+          home: diffNumericObj(ML.stats.home, baseH),
+          away: diffNumericObj(ML.stats.away, baseA)
         };
         ML.setBaselineStats = JSON.parse(JSON.stringify(ML.stats));
       }
@@ -5473,6 +5759,7 @@
         manualLibOverrides: { home: {}, away: {} }, // { [slotKey]: 'on' | 'off' }
         manualLibPlayerId: { home: {}, away: {} }, // { [slotKey]: liberoId }
         // Current court phases
+        activeSubstate: { home: {}, away: {} },
         homePhase: 'neutral_def',
         awayPhase: 'reception',
         // Rally tracking
@@ -5505,6 +5792,11 @@
         hitLog: [],
         serveLog: [],
         timeoutLog: [],
+        subLog: [],
+        startingLineups: {},
+        serverPrefByPlayer: {},
+        lastServerX: { home: 0.80, away: 0.20 },
+        lastServeType: { home: 'JF', away: 'JF' },
         timeouts: { home: 0, away: 0 },
         serveType: 'JF', // 'F' | 'JF' (default) | 'J' | 'H'
         bySet: {},
@@ -5539,17 +5831,27 @@
         ML.history.push(JSON.stringify({
           scoreHome: ML.scoreHome, scoreAway: ML.scoreAway,
           setsHome: ML.setsHome, setsAway: ML.setsAway, setNum: ML.setNum,
+          setScores: ML.setScores,
           serving: ML.serving, homeRot: ML.homeRot, awayRot: ML.awayRot,
           homeLineup: ML.homeLineup, awayLineup: ML.awayLineup,
           homeSubs: ML.homeSubs, awaySubs: ML.awaySubs,
           subPairs: ML.subPairs, doubleSubActive: ML.doubleSubActive,
-          recentSubs: ML.recentSubs,
+          recentSubs: ML.recentSubs, subLog: ML.subLog || [],
+          startingLineups: ML.startingLineups || {},
           libTargetSlots: ML.libTargetSlots,
           libServingReturn: ML.libServingReturn,
           manualLibOverrides: ML.manualLibOverrides,
           manualLibPlayerId: ML.manualLibPlayerId,
-          homePhase: ML.homePhase, awayPhase: ML.awayPhase,
-          stats: ML.stats, log: ML.log, hitLog: ML.hitLog, serveLog: ML.serveLog,
+          homePhase: ML.homePhase, awayPhase: ML.awayPhase, activeSubstate: ML.activeSubstate || { home: {}, away: {} },
+          rallyStep: 'serve', touchCount: 0, activeSide: ML.serving,
+          serverX: ML.serverX, serveType: ML.serveType,
+          disabledBlockersArr: {
+            home: Array.from(ML.disabledBlockers?.home || []),
+            away: Array.from(ML.disabledBlockers?.away || [])
+          },
+          stats: ML.stats, bySet: ML.bySet || {}, setBaselineStats: ML.setBaselineStats,
+          log: ML.log, hitLog: ML.hitLog, serveLog: ML.serveLog,
+          timeoutLog: ML.timeoutLog || [], timeouts: ML.timeouts || { home: 0, away: 0 },
           lastSetSystem: ML.lastSetSystem, lastAttackType: ML.lastAttackType
         }));
         if (ML.history.length > 35) ML.history.shift();
@@ -5644,9 +5946,13 @@
         ML.homeAll = resolveMatchRoster(ML.homeRosterId, 'home');
         ML.awayAll = resolveMatchRoster(ML.awayRosterId, 'away');
         ML.setNum = 1; ML.setsHome = 0; ML.setsAway = 0; ML.setScores = [];
-        ML.stats = { home: { team: makeEmptyTeamStats(), indv: {} }, away: { team: makeEmptyTeamStats(), indv: {} } };
+        ML.stats = { home: makeEmptySideStats(), away: makeEmptySideStats() };
+        ML.bySet = {};
+        ML.setBaselineStats = { home: makeEmptySideStats(), away: makeEmptySideStats() };
         ML.recordId = 'rec_' + Date.now();
-        ML.log = []; ML.hitLog = []; ML.serveLog = []; ML.history = []; ML.lastSetSystem = 'IS';
+        ML.log = []; ML.hitLog = []; ML.serveLog = []; ML.timeoutLog = []; ML.subLog = []; ML.startingLineups = {};
+        ML.serverPrefByPlayer = {}; ML.lastServerX = { home: 0.80, away: 0.20 }; ML.lastServeType = { home: 'JF', away: 'JF' };
+        ML.timeouts = { home: 0, away: 0 }; ML.history = []; ML.lastSetSystem = 'IS'; ML.activeSubstate = { home: {}, away: {} };
         ML.homeLineup = [null, null, null, null, null, null];
         ML.prevSetLineup = null;
         ML.awayLineup = ML.awayAll.slice(0, 6);
@@ -6357,6 +6663,15 @@
             return;
           }
           ML.prevSetLineup = [...ML.homeLineup];
+          if (!ML.startingLineups) ML.startingLineups = {};
+          const slimPlayer = (p) => p ? { id: p.id, number: p.number, name: p.name || '', pos: p.pos || '' } : null;
+          ML.startingLineups[String(ML.setNum)] = {
+            home: ML.homeLineup.map(slimPlayer),
+            away: (ML.awayLineup || []).map(slimPlayer),
+            homeRot: ML.homeRot || 'S1',
+            awayRot: ML.awayRot || 'S1',
+            firstServe: ML.firstServe
+          };
           ML.isActive = true;
           ML.scoreHome = 0; ML.scoreAway = 0;
           ML.serving = ML.firstServe;
@@ -6391,7 +6706,14 @@
       }
 
       // --- ROTATION, LIBERO AUTO-SWAP & POSITION MAPPING ---
-      function getFormCoords(formId, rotId, phaseId) {
+      function getFormCoords(formId, rotId, phaseId, side = null) {
+        if (side) {
+          const activeId = ML.activeSubstate?.[side]?.[getSubstateKey(rotId, phaseId)];
+          if (activeId) {
+            const sub = getSubstatesList(formId, rotId, phaseId).find(x => x.id === activeId);
+            if (sub?.coords) return sub.coords;
+          }
+        }
         const f = state.formationSets[formId]?.formations?.[rotId]?.[phaseId];
         if (f) return f;
         if (phaseId === 'oos_oh' || phaseId === 'oos_ohbr' || phaseId === 'oos_op') {
@@ -6412,7 +6734,7 @@
         const rotIdx = Math.max(0, ROTATION_SEQUENCE.indexOf(rot));
         const phase = side === 'home' ? ML.homePhase : ML.awayPhase;
         const formId = side === 'home' ? ML.homeFormId : ML.awayFormId;
-        const normCoords = getFormCoords(formId, rot, phase);
+        const normCoords = getFormCoords(formId, rot, phase, side);
         const box = side === 'home' ? MC.home : MC.away;
 
         // Position-bound mapping:
@@ -6504,26 +6826,34 @@
       }
 
       function stepMatchRotation(side, dir) {
+        pushMLHistory();
         const rKey = side === 'home' ? 'homeRot' : 'awayRot';
         const idx = ROTATION_SEQUENCE.indexOf(ML[rKey]);
         const len = ROTATION_SEQUENCE.length;
         ML[rKey] = ROTATION_SEQUENCE[(idx + dir + len) % len];
+        addMLLog(`Manual rot ${side.toUpperCase()} → ${ML[rKey]}`, side === 'home' ? 'sky' : 'rose');
         renderMatchCourt();
       }
 
-      document.getElementById('mlAwayRotCCWBtn')?.addEventListener('click', () => {
-        if (ML.scoreHome === 0 && ML.scoreAway === 0 && ML.rallyStep === 'serve') {
-          stepMatchRotation('away', -1);
+      document.getElementById('mlHomeRotCCWBtn')?.addEventListener('click', () => stepMatchRotation('home', -1));
+      document.getElementById('mlHomeRotCWBtn')?.addEventListener('click', () => stepMatchRotation('home', 1));
+      document.getElementById('mlAwayRotCCWBtn')?.addEventListener('click', () => stepMatchRotation('away', -1));
+      document.getElementById('mlAwayRotCWBtn')?.addEventListener('click', () => stepMatchRotation('away', 1));
+
+      function saveCurrentServerPref() {
+        const srvSide = ML.serving;
+        const srvPl = getCourtPlayers(srvSide).find(p => p.zone === 1)?.player;
+        if (!ML.serverPrefByPlayer) ML.serverPrefByPlayer = {};
+        if (!ML.lastServerX) ML.lastServerX = { home: 0.80, away: 0.20 };
+        if (!ML.lastServeType) ML.lastServeType = { home: 'JF', away: 'JF' };
+        ML.lastServerX[srvSide] = ML.serverX;
+        ML.lastServeType[srvSide] = ML.serveType || 'JF';
+        if (srvPl?.id) {
+          ML.serverPrefByPlayer[srvPl.id] = { x: ML.serverX, type: ML.serveType || 'JF' };
         }
-      });
-      document.getElementById('mlAwayRotCWBtn')?.addEventListener('click', () => {
-        if (ML.scoreHome === 0 && ML.scoreAway === 0 && ML.rallyStep === 'serve') {
-          stepMatchRotation('away', 1);
-        }
-      });
+      }
 
       function startNextRally() {
-        ML.serveType = 'JF';
         closeQuickPosPopup();
         ML.pendingAttack = null;
         ML.blockContext = null;
@@ -6536,15 +6866,18 @@
         ML.disabledBlockers = { home: new Set(), away: new Set() };
         ML.ballTrail = [];
         ML.blockTouched = null;
+        const srvPl = getCourtPlayers(ML.serving).find(p => p.zone === 1)?.player;
+        const pref = srvPl?.id ? ML.serverPrefByPlayer?.[srvPl.id] : null;
+        const defX = ML.serving === 'home' ? 0.80 : 0.20;
+        ML.serveType = pref?.type || ML.lastServeType?.[ML.serving] || 'JF';
+        ML.serverX = (typeof pref?.x === 'number') ? pref.x : ((typeof ML.lastServerX?.[ML.serving] === 'number') ? ML.lastServerX[ML.serving] : defX);
         if (ML.serving === 'home') {
           ML.homePhase = 'neutral_def';
           ML.awayPhase = 'reception';
-          ML.serverX = 0.80;
           ML.ball = { x: MC.home.x + MC.home.w * ML.serverX, y: MC.home.y + MC.home.h + 8 };
         } else {
           ML.homePhase = 'reception';
           ML.awayPhase = 'neutral_def';
-          ML.serverX = 0.20;
           ML.ball = { x: MC.away.x + MC.away.w * ML.serverX, y: MC.away.y - 8 };
         }
         hideMLPopup();
@@ -6605,31 +6938,7 @@
           ML.serving = winner;
         }
 
-        // Check set win (Sets 1-4 to 25, Set 5 to 15, win by 2)
-        const target = ML.setNum === 5 ? 15 : 25;
-        const h = ML.scoreHome, a = ML.scoreAway;
-        if ((h >= target || a >= target) && Math.abs(h - a) >= 2) {
-          captureCompletedSetStats(ML.setNum);
-          ML.setScores.push(`${h}-${a}`);
-          if (h > a) ML.setsHome++; else ML.setsAway++;
-          addMLLog(`Set ${ML.setNum} finished (${h}-${a})`, 'amber');
-          showToast(`Set ${ML.setNum} → ${h > a ? 'HOME' : 'AWAY'} (${h}-${a})`);
-          ML.setNum++;
-          if (ML.setNum >= 2 && ML.setNum <= 4 && ML.lastSetFirstServe) {
-            ML.firstServe = ML.lastSetFirstServe === 'home' ? 'away' : 'home';
-            ML.firstServeHint = 'Auto (FIVB alternate) · tap to override';
-          } else if (ML.setNum === 5) {
-            ML.firstServeHint = 'Set 5 coin toss';
-          }
-          renderMatchCourt();
-          if (ML.setsHome < 3 && ML.setsAway < 3) {
-            setTimeout(() => openPreSetModal(), 700);
-          } else {
-            setTimeout(() => openEndgameSaveModal(), 450);
-          }
-          return;
-        }
-
+        // Manual set completion only (no auto end-set at 25/15) — use "Next Set" or "End Game"
         startNextRally();
         renderMatchCourt();
       }
@@ -6901,6 +7210,8 @@
           awayAll: saveAway ? JSON.parse(JSON.stringify(ML.awayAll || [])) : [],
           bySet: JSON.parse(JSON.stringify(ML.bySet || {})),
           timeoutLog: JSON.parse(JSON.stringify(ML.timeoutLog || [])),
+          subLog: JSON.parse(JSON.stringify(ML.subLog || [])),
+          startingLineups: JSON.parse(JSON.stringify(ML.startingLineups || {})),
           stats: statsCopy,
           serveLog: saveAway ? JSON.parse(JSON.stringify(ML.serveLog || [])) : (ML.serveLog || []).filter(e => e.side === 'home' || e.recSide === 'home'),
           hitLog: saveAway ? JSON.parse(JSON.stringify(ML.hitLog || [])) : (ML.hitLog || []).filter(e => e.side === 'home' || e.defSide === 'home')
@@ -6974,7 +7285,7 @@
         // Phase badge removed from top bar per layout preferences
       }
 
-      function showMLPopup(buttons) {
+      function showMLPopup(buttons, anchorPt = null) {
         const pop = document.getElementById('mlContextPopup');
         if (!pop) return;
         pop.innerHTML = '';
@@ -6982,11 +7293,34 @@
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.textContent = b.label;
-          btn.className = `px-3 py-1 rounded-lg text-xs font-extrabold transition ${b.cls}`;
+          btn.className = `px-2.5 py-1 rounded-lg text-xs font-extrabold transition ${b.cls}`;
           btn.addEventListener('click', () => { hideMLPopup(); b.onClick(); });
           pop.appendChild(btn);
         });
         pop.classList.remove('hidden');
+        // Anchor directly at the landing point inside the court container when provided
+        const svg = document.getElementById('matchCourtSvg');
+        const parent = pop.offsetParent;
+        if (anchorPt && svg && parent) {
+          const sr = svg.getBoundingClientRect();
+          const pr = parent.getBoundingClientRect();
+          const vbW = 480, vbH = 860;
+          const px = (sr.left - pr.left) + (anchorPt.x / vbW) * sr.width;
+          const py = (sr.top - pr.top) + (anchorPt.y / vbH) * sr.height;
+          pop.style.transform = 'translate(-50%, -125%)';
+          const pw = pop.offsetWidth || 180;
+          const half = pw / 2 + 6;
+          const clampedX = Math.max(half, Math.min(pr.width - half, px));
+          const aboveY = py < 56 ? py + 58 : py;
+          if (py < 56) pop.style.transform = 'translate(-50%, 10%)';
+          const clampedY = Math.max(12, Math.min(pr.height - 16, aboveY));
+          pop.style.left = `${clampedX}px`;
+          pop.style.top = `${clampedY}px`;
+        } else {
+          pop.style.left = '50%';
+          pop.style.top = '12px';
+          pop.style.transform = 'translateX(-50%)';
+        }
       }
 
       function hideMLPopup() {
@@ -7337,7 +7671,7 @@
           if (dropSide !== recSide || !isInBox(pt, recBox)) {
             showMLPopup([
               {
-                label: 'OUT (Serve Error)',
+                label: 'OUT · Err',
                 cls: 'bg-rose-600 hover:bg-rose-500 text-white',
                 onClick: () => {
                   recordServeStats(srvSide, srvPlayer, originZone, srvSq, 'err');
@@ -7345,11 +7679,11 @@
                 }
               },
               {
-                label: '*-ve (Keep in Play)',
+                label: '*-ve Play',
                 cls: 'bg-amber-500 text-slate-950 hover:bg-amber-400',
                 onClick: () => logReception(recSide, srvSide, srvPlayer, 'star', pt, null, originZone, srvSq)
               }
-            ]);
+            ], pt);
             return;
           }
 
@@ -7357,7 +7691,7 @@
           if (!nearRec) {
             showMLPopup([
               {
-                label: `IN · Sq ${srvSq} (Ace!)`,
+                label: `ACE · Sq ${srvSq}`,
                 cls: 'bg-emerald-600 hover:bg-emerald-500 text-white',
                 onClick: () => {
                   recordServeStats(srvSide, srvPlayer, originZone, srvSq, 'ace');
@@ -7369,7 +7703,7 @@
                 cls: 'bg-sky-600 hover:bg-sky-500 text-white',
                 onClick: () => handleAutoReception(recSide, srvSide, srvPlayer, pt, null, originZone, srvSq)
               }
-            ]);
+            ], pt);
             return;
           }
 
@@ -7626,7 +7960,7 @@
                 }
               },
               {
-                label: 'Block Out',
+                label: 'Blk Out',
                 cls: 'bg-emerald-600 hover:bg-emerald-500 text-white',
                 onClick: () => {
                   ML.blockTouched = null;
@@ -7635,7 +7969,7 @@
                 }
               },
               {
-                label: 'Soft Block',
+                label: 'Soft',
                 cls: 'bg-sky-600 hover:bg-sky-500 text-white',
                 onClick: () => continueAfterBlock(defSide, `Soft block → ${defSide.toUpperCase()} 1st`, 'soft')
               },
@@ -7644,7 +7978,7 @@
                 cls: 'bg-amber-500 text-slate-950 hover:bg-amber-400',
                 onClick: () => continueAfterBlock(attSide, `Cover → ${attSide.toUpperCase()} 1st`, 'cover')
               }
-            ]);
+            ], pt);
             return;
           }
           ML.blockTouched = null;
@@ -7655,14 +7989,41 @@
           const attPl = ML.lastHitter?.player;
           if (!isInBox(pt, targetBox)) {
             showMLPopup([
-              { label: 'OUT (Attack Err)', cls: 'bg-rose-600 hover:bg-rose-500 text-white', onClick: () => logAttackOutcome(attSide, attPl, 'err', sq) },
-              { label: 'Keep in Play', cls: 'bg-sky-600 text-white', onClick: () => { ML.activeSide = dropSide; ML.touchCount = 1; ML.rallyStep = 'reception'; renderMatchCourt(); } }
-            ]);
+              { label: 'OUT · Err', cls: 'bg-rose-600 hover:bg-rose-500 text-white', onClick: () => logAttackOutcome(attSide, attPl, 'err', sq) },
+              { label: 'In Play', cls: 'bg-sky-600 hover:bg-sky-500 text-white', onClick: () => { ML.activeSide = dropSide; ML.touchCount = 1; ML.rallyStep = 'reception'; renderMatchCourt(); } }
+            ], pt);
           } else {
+            // Streamlined attack logging: dropping directly onto a non-blocking defender auto-logs Dig & continues rally!
+            const directDigger = findNearestPlayer(pt, dropSide, 42);
+            if (directDigger && !directDigger.isNetBlocker) {
+              if (attPl) {
+                const sk = ML.lastSetSystem === 'OOS' ? 'attOOS' : 'attIS';
+                ML.stats[attSide].team.attTot++; ML.stats[attSide].team[sk].tot++;
+                bumpSq(ML.stats[attSide].team.attSq, sq, 'dug');
+                const di = getIndv(attSide, attPl.id);
+                di.attTot++; di[sk].tot++;
+                bumpSq(di.attSq, sq, 'dug');
+              }
+              ML.stats[dropSide].team.digTot = (ML.stats[dropSide].team.digTot || 0) + 1;
+              const dg = getIndv(dropSide, directDigger.player.id);
+              dg.digTot = (dg.digTot || 0) + 1;
+              ML.lastDig = { side: dropSide, playerId: directDigger.player.id, graded: false };
+              ML.activeSide = dropSide;
+              ML.touchCount = 1;
+              ML.rallyStep = 'reception';
+              const setterDug = (directDigger.player.pos === 'S' || playerHasRole(directDigger.player, 'S'));
+              if (dropSide === 'home') { ML.homePhase = setterDug ? 'setter_first' : 'sideout'; ML.awayPhase = 'neutral_def'; }
+              else { ML.awayPhase = setterDug ? 'setter_first' : 'sideout'; ML.homePhase = 'neutral_def'; }
+              ML.ballTrail = [];
+              addMLLog(`Dig #${directDigger.player.number} (Sq ${sq})`, 'sky');
+              updateMLStatus(`1st touch (${dropSide.toUpperCase()}) — drag ball to set`);
+              renderMatchCourt();
+              return;
+            }
             ML.pendingAttack = { attSide, attPl, sq, defSide: dropSide, isDump: false };
             showMLPopup([
-              { label: `IN · Sq ${sq} (Attack Pt)`, cls: 'bg-emerald-600 hover:bg-emerald-500 text-white', onClick: () => { ML.pendingAttack = null; logAttackOutcome(attSide, attPl, 'kill', sq); } },
-              { label: 'Dug → In Play', cls: 'bg-sky-600 hover:bg-sky-500 text-white', onClick: () => { ML.pendingAttack = null;
+              { label: `KILL · Sq ${sq}`, cls: 'bg-emerald-600 hover:bg-emerald-500 text-white', onClick: () => { ML.pendingAttack = null; logAttackOutcome(attSide, attPl, 'kill', sq); } },
+              { label: 'DUG', cls: 'bg-sky-600 hover:bg-sky-500 text-white', onClick: () => { ML.pendingAttack = null;
                 if (attPl) {
                   const sk = ML.lastSetSystem === 'OOS' ? 'attOOS' : 'attIS';
                   ML.stats[attSide].team.attTot++; ML.stats[attSide].team[sk].tot++;
@@ -7687,8 +8048,9 @@
                 else { ML.awayPhase = btnNextPhase; ML.homePhase = 'neutral_def'; }
                 addMLLog(`${setterDugBtn ? 'Setter 1st dig' : 'Dug'} at Sq ${sq}${diggerCp ? ' #' + diggerCp.player.number : ''}`, setterDugBtn ? 'amber' : 'sky');
                 renderMatchCourt();
-              }}
-            ]);
+              }},
+              { label: 'ERR', cls: 'bg-rose-600 hover:bg-rose-500 text-white', onClick: () => { ML.pendingAttack = null; logAttackOutcome(attSide, attPl, 'err', sq); } }
+            ], pt);
           }
         }
       }
@@ -7996,10 +8358,58 @@
         }
         document.getElementById('mlAwayRot').textContent = ML.awayRot;
         const awayRotBtns = document.getElementById('mlAwayPreServeRotBtns');
-        if (awayRotBtns) {
-          const beforeFirstServe = (ML.scoreHome === 0 && ML.scoreAway === 0 && ML.rallyStep === 'serve');
-          awayRotBtns.classList.toggle('hidden', !beforeFirstServe);
+        if (awayRotBtns) awayRotBtns.classList.remove('hidden');
+
+        // Render one-tap substate toggle button(s) in LiveLogger whenever available variations exist
+        const subBar = document.getElementById('mlSubstateBar');
+        if (subBar) {
+          const entries = [];
+          ['home', 'away'].forEach(sd => {
+            const fId = sd === 'home' ? ML.homeFormId : ML.awayFormId;
+            const rot = sd === 'home' ? ML.homeRot : ML.awayRot;
+            const ph = sd === 'home' ? ML.homePhase : ML.awayPhase;
+            const list = getSubstatesList(fId, rot, ph);
+            if (list.length) entries.push({ sd, rot, ph, list });
+          });
+          if (!entries.length) {
+            subBar.classList.add('hidden');
+            subBar.innerHTML = '';
+          } else {
+            subBar.classList.remove('hidden');
+            subBar.innerHTML = '';
+            entries.forEach(({ sd, rot, ph, list }) => {
+              const key = getSubstateKey(rot, ph);
+              if (!ML.activeSubstate) ML.activeSubstate = { home: {}, away: {} };
+              const curId = ML.activeSubstate[sd]?.[key] || null;
+              const isA = sd === 'away';
+              // Cycle order: Default (null) -> sub[0] -> sub[1] -> ... -> Default
+              const cycle = [{ id: null, label: 'Def' }, ...list.map(x => ({ id: x.id, label: x.label }))];
+              const curIdx = Math.max(0, cycle.findIndex(x => x.id === curId));
+              const curItem = cycle[curIdx];
+              const nextItem = cycle[(curIdx + 1) % cycle.length];
+
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              const isCustom = curItem.id !== null;
+              btn.className = `px-2 py-0.5 rounded-full text-[10px] font-extrabold border inline-flex items-center gap-1 transition whitespace-nowrap ${
+                isCustom
+                  ? (isA ? 'bg-rose-600 text-white border-rose-400 shadow-sm' : 'bg-sky-600 text-white border-sky-400 shadow-sm')
+                  : (isA ? 'bg-rose-500/15 text-rose-200 border-rose-400/40 hover:bg-rose-500/25' : 'bg-sky-500/15 text-sky-200 border-sky-400/40 hover:bg-sky-500/25')
+              }`;
+              btn.title = `${sd.toUpperCase()} ${rot} ${getStateMeta(ph).label}: ${cycle.map(c => c.label).join(' → ')} (tap for ${nextItem.label})`;
+              btn.innerHTML = `<span>${rot}: ${curItem.label}</span><span style="opacity:.85">⇄</span>`;
+              btn.addEventListener('click', () => {
+                if (!ML.activeSubstate[sd]) ML.activeSubstate[sd] = {};
+                if (nextItem.id) ML.activeSubstate[sd][key] = nextItem.id;
+                else delete ML.activeSubstate[sd][key];
+                addMLLog(`${sd.toUpperCase()} ${rot} → ${nextItem.label}`, isA ? 'rose' : 'sky');
+                renderMatchCourt();
+              });
+              subBar.appendChild(btn);
+            });
+          }
         }
+
         document.getElementById('mlHomeServeDot').style.opacity = ML.serving === 'home' ? '1' : '0';
         document.getElementById('mlAwayServeDot').style.opacity = ML.serving === 'away' ? '1' : '0';
         document.getElementById('mlHomeSubCount').textContent = `${ML.homeSubs}/6`;
@@ -8233,6 +8643,7 @@
                   const sx = Math.max(box.x + 18, Math.min(box.x + box.w - 18, pt.x));
                   const sy = cur.side === 'home' ? (MC.home.y + MC.home.h + 26) : (MC.away.y - 26);
                   ML.serverX = (sx - box.x) / box.w;
+                  saveCurrentServerPref();
                   g.style.transform = `translate(${sx}px, ${sy}px)`;
                   const bEl = document.getElementById('matchBall');
                   const by = cur.side === 'home' ? (sy - 18) : (sy + 18);
@@ -8254,6 +8665,7 @@
                   const chosen = srvChosenType || 'JF';
                   closeSrvHoldMenu();
                   ML.serveType = chosen;
+                  saveCurrentServerPref();
                   renderMatchCourt();
                   const meta = SERVE_TYPES_HOLD.find(x => x.code === chosen);
                   showToast(`Serve type: ${meta ? meta.label : chosen}`);
@@ -8417,6 +8829,7 @@
             const ok2 = performSub(side, pOp.starterId, pOp.subId, { silentDoubleCheck: true, noHistory: true });
             if (ok1 && ok2) {
               ML.doubleSubActive[side] = false;
+              reconfigureRotationForNewSetter(side);
               addMLLog(`Undo Double Sub (S↔OP): #${pS.starterNum}/#${pOp.starterNum}`, 'emerald');
               showToast(`Reversed Double Sub (${side.toUpperCase()} S ↔ OP)`);
               closeQuickPosPopup();
@@ -8457,6 +8870,7 @@
         const ok2 = performSub(side, inForOp.id, opOn.id, { silentDoubleCheck: true, noHistory: true });
         if (ok1 && ok2) {
           ML.doubleSubActive[side] = true;
+          reconfigureRotationForNewSetter(side);
           addMLLog(`Double Sub (S↔OP): #${inForS.number}/#${inForOp.number}`, 'sky');
           showToast(`Double Sub (${side.toUpperCase()} S ↔ OP)!`);
           closeQuickPosPopup();
@@ -8465,6 +8879,31 @@
         }
         return false;
       }
+
+
+      // Determine rotation (S1..S6) strictly from the actual SETTER on court — NEVER treat OP as setter
+      function detectRotationForNewSetter(lineup) {
+        if (!Array.isArray(lineup) || lineup.length !== 6) return null;
+        // Pass 1: primary position === 'S'
+        let zIdx = lineup.findIndex(p => p && p.pos === 'S');
+        // Pass 2: secondary role 'S', explicitly excluding any player whose primary position is 'OP'
+        if (zIdx === -1) zIdx = lineup.findIndex(p => p && p.pos !== 'OP' && playerHasRole(p, 'S'));
+        // Pass 3: avoid fallback to OP; if still not found, keep existing rotation
+        if (zIdx < 0 || zIdx > 5) return null;
+        return `S${zIdx + 1}`;
+      }
+      function reconfigureRotationForNewSetter(side) {
+        const lineup = side === 'home' ? ML.homeLineup : ML.awayLineup;
+        const rKey = side === 'home' ? 'homeRot' : 'awayRot';
+        const nextRot = detectRotationForNewSetter(lineup);
+        if (nextRot && ML[rKey] !== nextRot) {
+          const prev = ML[rKey];
+          ML[rKey] = nextRot;
+          addMLLog(`${side.toUpperCase()} rot: ${prev} → ${nextRot} (new S)`, 'sky');
+        }
+      }
+      document.getElementById('mlHomeDoubleSubQuickBtn')?.addEventListener('click', () => tryAutoDoubleSubSOp('home', null));
+      document.getElementById('mlAwayDoubleSubQuickBtn')?.addEventListener('click', () => tryAutoDoubleSubSOp('away', null));
 
       function openQuickPosPopup(side, player, location, basePlayer = null, slotKey = null) {
         if (!player) return;
@@ -8659,19 +9098,151 @@
         });
       }
 
+      function renderLiberoBenchSlots(side) {
+        const wrap = document.getElementById(side === 'home' ? 'mlHomeLiberoSlots' : 'mlAwayLiberoSlots');
+        if (!wrap) return;
+        const all = side === 'home' ? ML.homeAll : ML.awayAll;
+        const libs = all.filter(p => p.pos === 'L' || (side === 'home' && (p.id === ML.lib1Id || p.id === ML.lib2Id))).slice(0, 2);
+        const onCourt = getCourtPlayers(side);
+        wrap.innerHTML = '';
+        for (let i = 0; i < 2; i++) {
+          const lib = libs[i];
+          if (!lib) {
+            const empty = document.createElement('div');
+            empty.className = 'lib-slot-empty';
+            empty.textContent = `L${i + 1}`;
+            empty.title = `No Libero ${i + 1} designated`;
+            wrap.appendChild(empty);
+            continue;
+          }
+          const activeCp = onCourt.find(cp => cp.player.id === lib.id);
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = `lib-slot-chip border-2 shadow-md ${activeCp ? 'bg-amber-500 border-white text-slate-950 is-active' : 'bg-amber-600/85 border-amber-300 text-white hover:bg-amber-500'}`;
+          chip.title = activeCp ? `Click to pull Libero #${lib.number} OFF court (${activeCp.slotKey})` : `Click to swap Libero #${lib.number} ON court`;
+          chip.innerHTML = `<span class="text-xs font-extrabold">#${lib.number}</span><span class="text-[8px] font-bold opacity-90">${activeCp ? 'ON' : 'L'}</span>`;
+          chip.addEventListener('click', () => {
+            if (activeCp) {
+              pushMLHistory();
+              if (!ML.manualLibOverrides) ML.manualLibOverrides = { home: {}, away: {} };
+              ML.manualLibOverrides[side][activeCp.slotKey] = 'off';
+              if (ML.manualLibPlayerId?.[side]) delete ML.manualLibPlayerId[side][activeCp.slotKey];
+              if (ML.libServingReturn?.[side]) ML.libServingReturn[side][activeCp.slotKey] = false;
+              addMLLog(`Libero OUT: #${lib.number} (${activeCp.slotKey})`, 'amber');
+              showToast(`Libero #${lib.number} off court`);
+              renderMatchCourt();
+              return;
+            }
+            // If the other Libero is already on court, swap them directly in that same slot!
+            const otherActive = onCourt.find(cp => cp.player.pos === 'L' && cp.player.id !== lib.id);
+            if (otherActive) {
+              pushMLHistory();
+              if (!ML.manualLibOverrides) ML.manualLibOverrides = { home: {}, away: {} };
+              if (!ML.manualLibPlayerId) ML.manualLibPlayerId = { home: {}, away: {} };
+              ML.manualLibOverrides[side][otherActive.slotKey] = 'on';
+              ML.manualLibPlayerId[side][otherActive.slotKey] = lib.id;
+              addMLLog(`Libero swap: #${lib.number} ↔ #${otherActive.player.number} (${otherActive.slotKey})`, 'amber');
+              showToast(`Swapped Libero #${lib.number} for #${otherActive.player.number}`);
+              renderMatchCourt();
+              return;
+            }
+            // Otherwise find an eligible non-serving back-row player (MB first, then any back-row)
+            const backRow = onCourt.filter(cp => (cp.zone === 1 || cp.zone === 5 || cp.zone === 6) && !(side === ML.serving && cp.zone === 1));
+            const target = backRow.find(cp => cp.slotKey === 'MB1' || cp.slotKey === 'MB2') || backRow[0];
+            if (!target) {
+              showToast('No eligible non-serving back-row player for Libero');
+              return;
+            }
+            pushMLHistory();
+            if (!ML.manualLibOverrides) ML.manualLibOverrides = { home: {}, away: {} };
+            if (!ML.manualLibPlayerId) ML.manualLibPlayerId = { home: {}, away: {} };
+            if (!ML.libServingReturn) ML.libServingReturn = { home: {}, away: {} };
+            ML.manualLibOverrides[side][target.slotKey] = 'on';
+            ML.manualLibPlayerId[side][target.slotKey] = lib.id;
+            ML.libServingReturn[side][target.slotKey] = true;
+            addMLLog(`Libero IN: #${lib.number} for #${target.basePlayer?.number || target.player.number} (${target.slotKey})`, 'amber');
+            showToast(`Libero #${lib.number} in (${target.slotKey})`);
+            renderMatchCourt();
+          });
+          wrap.appendChild(chip);
+        }
+      }
+
+      function renderDoubleSubSlots(side) {
+        const wrap = document.getElementById(side === 'home' ? 'mlHomeDoubleSubSlots' : 'mlAwayDoubleSubSlots');
+        const badge = document.getElementById(side === 'home' ? 'mlHomeDoubleSubState' : 'mlAwayDoubleSubState');
+        if (!wrap) return;
+        const isActive = !!ML.doubleSubActive?.[side];
+        if (badge) {
+          badge.textContent = isActive ? 'ACTIVE' : 'S↔OP';
+          badge.className = `text-[8px] font-extrabold ${isActive ? 'text-cyan-300' : 'text-slate-500'}`;
+        }
+        const pairs = getSubPairs(side);
+        const all = side === 'home' ? ML.homeAll : ML.awayAll;
+        const lineup = side === 'home' ? ML.homeLineup : ML.awayLineup;
+        const onIds = new Set(lineup.filter(Boolean).map(x => x.id));
+        const exhausted = getExhaustedSubIds(side);
+        const bench = all.filter(p => !onIds.has(p.id) && p.pos !== 'L' && !exhausted.has(p.id));
+
+        let slotA = null, slotB = null; // [OP / starterS, S / starterOP]
+        if (isActive) {
+          const pS = pairs.find(x => x.status === 'active' && x.slotKey === 'S');
+          const pOp = pairs.find(x => x.status === 'active' && x.slotKey === 'OP');
+          if (pS) slotA = { number: pS.starterNum, role: '↩S', title: `Click to undo Double Sub & return #${pS.starterNum} (S)` };
+          if (pOp) slotB = { number: pOp.starterNum, role: '↩OP', title: `Click to undo Double Sub & return #${pOp.starterNum} (OP)` };
+        } else {
+          const inForS = bench.find(b => playerHasRole(b, 'OP'));
+          const inForOp = bench.find(b => b.id !== inForS?.id && playerHasRole(b, 'S'));
+          if (inForS) slotA = { number: inForS.number, role: 'OP', title: `Click to run Double Sub (S↔OP): #${inForS.number} in for S` };
+          if (inForOp) slotB = { number: inForOp.number, role: 'S', title: `Click to run Double Sub (S↔OP): #${inForOp.number} in for OP` };
+        }
+
+        const curSubs = side === 'home' ? ML.homeSubs : ML.awaySubs;
+        const canRun = (isActive || (slotA && slotB)) && curSubs + 2 <= 6;
+        wrap.innerHTML = '';
+        [
+          { data: slotA, fallback: 'OP' },
+          { data: slotB, fallback: 'S' }
+        ].forEach(({ data, fallback }) => {
+          if (!data) {
+            const empty = document.createElement('div');
+            empty.className = 'lib-slot-empty';
+            empty.textContent = fallback;
+            empty.title = `Need eligible ${fallback} on bench for 2× Swap`;
+            wrap.appendChild(empty);
+            return;
+          }
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `lib-slot-chip border-2 shadow-md ${
+            isActive
+              ? 'bg-cyan-500 border-white text-slate-950 is-dsub-active'
+              : canRun
+                ? 'bg-cyan-700/85 border-cyan-300 text-white hover:bg-cyan-600'
+                : 'bg-slate-800 border-slate-600 text-slate-400 opacity-50 cursor-not-allowed'
+          }`;
+          btn.title = data.title;
+          btn.innerHTML = `<span class="text-xs font-extrabold">#${data.number}</span><span class="text-[7.5px] font-bold opacity-95">${data.role}</span>`;
+          btn.addEventListener('click', () => tryAutoDoubleSubSOp(side, null));
+          wrap.appendChild(btn);
+        });
+      }
+
       function renderMatchBenches() {
         ['home', 'away'].forEach(side => {
           const pill = document.getElementById(side === 'home' ? 'mlHomeDoubleSubPill' : 'mlAwayDoubleSubPill');
           if (pill) pill.classList.toggle('hidden', !ML.doubleSubActive[side]);
 
+          renderLiberoBenchSlots(side);
+          renderDoubleSubSlots(side);
           renderSubTracker(side);
 
           const pairs = getSubPairs(side);
           const exhaustedIds = getExhaustedSubIds(side);
           const all = side === 'home' ? ML.homeAll : ML.awayAll;
           const onIds = new Set((side === 'home' ? ML.homeLineup : ML.awayLineup).filter(Boolean).map(x => x.id));
-          const benchRaw = all.filter(p => !onIds.has(p.id));
-          // Sort: subbed-out starters (re-entry available) & fresh players first, exhausted subs (in & out) faded at the BOTTOM
+          // Exclude Liberos from regular Subs bench since they have their own 2-slot zone above
+          const benchRaw = all.filter(p => !onIds.has(p.id) && p.pos !== 'L' && !(side === 'home' && (p.id === ML.lib1Id || p.id === ML.lib2Id)));
           const bench = [...benchRaw].sort((a, b) => {
             const aEx = exhaustedIds.has(a.id) ? 1 : 0;
             const bEx = exhaustedIds.has(b.id) ? 1 : 0;
@@ -8688,50 +9259,121 @@
             const isExhausted = exhaustedIds.has(p.id);
             const activeStarterPair = !isExhausted ? pairs.find(x => x.status === 'active' && x.starterId === p.id) : null;
             const sel = !isExhausted && ML.selectedBench && ML.selectedBench.side === side && ML.selectedBench.playerId === p.id;
-            const isLib = p.pos === 'L';
             const justOut = ML.lastSubOutKey === `${side}_${p.id}`;
-            const bgCls = isLib
-              ? 'bg-amber-600 border-amber-300 text-white'
-              : side === 'home'
-                ? 'bg-sky-600 border-sky-300 text-white'
-                : 'bg-rose-600 border-rose-300 text-white';
+            const bgCls = side === 'home' ? 'bg-sky-600 border-sky-300 text-white' : 'bg-rose-600 border-rose-300 text-white';
 
             const item = document.createElement('div');
             item.className = `flex flex-col items-center gap-0.5 ${isExhausted ? 'opacity-35 grayscale select-none' : ''}`;
 
             const chip = document.createElement('div');
-            chip.draggable = !isExhausted;
+            chip.draggable = false;
+            chip.style.touchAction = 'none';
             chip.title = isExhausted
               ? `#${p.number} already subbed in & out this set (locked until next set)`
-              : `#${p.number} ${formatPlayerPosTooltip(p)} ${p.name || ''}`;
+              : `Hold & drag onto court player to sub #${p.number} ${formatPlayerPosTooltip(p)} ${p.name || ''}`;
             chip.className = `bench-chip relative rounded-full border-2 flex flex-col items-center justify-center leading-none shadow-md ${bgCls} ${
               sel ? 'selected' : ''
-            } ${justOut ? 'sub-pop' : ''} ${isExhausted ? 'cursor-not-allowed' : ''}`;
+            } ${justOut ? 'sub-pop' : ''} ${isExhausted ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'}`;
             chip.innerHTML = `<span class="text-xs font-extrabold">#${p.number}</span><span class="text-[8px] font-bold opacity-90">${isExhausted ? 'OUT' : p.pos}</span>`;
 
             if (!isExhausted) {
-              chip.addEventListener('dragstart', (e) => {
-                chip.classList.add('is-dragging');
-                e.dataTransfer.setData('text/plain', JSON.stringify({ side, playerId: p.id }));
+              // Hold-and-drag selector (works seamlessly on iPad/touch AND mouse)
+              let holdTimer = null;
+              let isDraggingSub = false;
+              let ghost = null;
+              let hoveredTokenEl = null;
+              let hoveredPid = null;
+              let startX = 0, startY = 0;
+
+              const cleanupDrag = () => {
+                clearTimeout(holdTimer);
+                holdTimer = null;
+                if (ghost) { ghost.remove(); ghost = null; }
+                if (hoveredTokenEl) { hoveredTokenEl.classList.remove('sub-drop-hover'); hoveredTokenEl = null; }
+                hoveredPid = null;
+                isDraggingSub = false;
+                chip.classList.remove('is-dragging');
+              };
+
+              const findCourtTokenAt = (cx, cy) => {
+                const tokens = Array.from(document.querySelectorAll(`.match-token[data-side="${side}"]`));
+                let best = null, bestDist = 48;
+                tokens.forEach(t => {
+                  const r = t.getBoundingClientRect();
+                  const tx = r.left + r.width / 2, ty = r.top + r.height / 2;
+                  const d = Math.hypot(cx - tx, cy - ty);
+                  if (d < bestDist) { bestDist = d; best = t; }
+                });
+                return best;
+              };
+
+              chip.addEventListener('pointerdown', (e) => {
+                if (e.button && e.button !== 0) return;
+                startX = e.clientX; startY = e.clientY;
+                try { chip.setPointerCapture(e.pointerId); } catch {}
+                holdTimer = setTimeout(() => {
+                  isDraggingSub = true;
+                  chip.classList.add('is-dragging');
+                  ghost = document.createElement('div');
+                  ghost.className = `sub-drag-ghost ${side === 'home' ? 'bg-sky-600' : 'bg-rose-600'}`;
+                  ghost.innerHTML = `<span style="font-size:13px">#${p.number}</span><span style="font-size:8px;opacity:.9">${p.pos}</span>`;
+                  ghost.style.left = `${e.clientX}px`;
+                  ghost.style.top = `${e.clientY}px`;
+                  document.body.appendChild(ghost);
+                  if (navigator.vibrate) try { navigator.vibrate(14); } catch {}
+                }, 160);
               });
-              chip.addEventListener('dragend', () => chip.classList.remove('is-dragging'));
-              chip.addEventListener('click', () => {
+
+              chip.addEventListener('pointermove', (e) => {
+                if (!isDraggingSub) {
+                  if (Math.hypot(e.clientX - startX, e.clientY - startY) > 12 && holdTimer) {
+                    clearTimeout(holdTimer);
+                    holdTimer = null;
+                  }
+                  return;
+                }
+                if (ghost) {
+                  ghost.style.left = `${e.clientX}px`;
+                  ghost.style.top = `${e.clientY}px`;
+                }
+                const hit = findCourtTokenAt(e.clientX, e.clientY);
+                if (hit !== hoveredTokenEl) {
+                  if (hoveredTokenEl) hoveredTokenEl.classList.remove('sub-drop-hover');
+                  hoveredTokenEl = hit;
+                  if (hoveredTokenEl) hoveredTokenEl.classList.add('sub-drop-hover');
+                  hoveredPid = hit ? (hit._cp?.basePlayer?.id || hit.dataset.pid) : null;
+                }
+              });
+
+              const finishSubPointer = (e) => {
+                try { chip.releasePointerCapture(e.pointerId); } catch {}
+                if (isDraggingSub) {
+                  const targetPid = hoveredPid;
+                  cleanupDrag();
+                  if (targetPid) {
+                    ML.selectedBench = null;
+                    closeQuickPosPopup();
+                    performSub(side, p.id, targetPid);
+                  } else {
+                    showToast(`Release over a ${side.toUpperCase()} player on court to sub #${p.number}`);
+                  }
+                  return;
+                }
+                cleanupDrag();
+                // Regular tap: toggle selection
                 if (sel) {
                   ML.selectedBench = null;
                   closeQuickPosPopup();
                 } else {
                   ML.selectedBench = { side, playerId: p.id };
-                  if (ML.rallyStep === 'serve') {
-                    openQuickPosPopup(side, p, 'bench');
-                  }
-                  if (activeStarterPair) {
-                    showToast(`#${p.number} can only re-enter for #${activeStarterPair.subNum}`);
-                  } else {
-                    showToast(`Tap an on-court ${side.toUpperCase()} player to sub #${p.number}`);
-                  }
+                  if (ML.rallyStep === 'serve') openQuickPosPopup(side, p, 'bench');
+                  showToast(activeStarterPair ? `#${p.number} can only re-enter for #${activeStarterPair.subNum}` : `Tap or hold-drag #${p.number} onto a ${side.toUpperCase()} player`);
                 }
                 renderMatchBenches();
-              });
+              };
+
+              chip.addEventListener('pointerup', finishSubPointer);
+              chip.addEventListener('pointercancel', cleanupDrag);
             } else {
               chip.addEventListener('click', () => {
                 showToast(`FIVB rule: #${p.number} already subbed in & out this set`);
@@ -8740,7 +9382,6 @@
 
             item.appendChild(chip);
 
-            // One-tap shortcut button below subbed-out starter to re-enter immediately for their paired sub
             if (activeStarterPair) {
               const reBtn = document.createElement('button');
               reBtn.type = 'button';
@@ -8863,6 +9504,23 @@
           addMLLog(`Sub: #${subIn.number} in for #${subOut.number} (${slotKey})`, 'amber');
         }
 
+        // Record sub for match history / Records / PDF
+        if (!ML.subLog) ML.subLog = [];
+        const isReentryFlag = !!(starterPair && starterPair.subId === subOut.id);
+        ML.subLog.push({
+          setNum: ML.setNum,
+          side,
+          scoreHome: ML.scoreHome,
+          scoreAway: ML.scoreAway,
+          rotHome: ML.homeRot,
+          rotAway: ML.awayRot,
+          slotKey,
+          inId: subIn.id, inNum: subIn.number, inName: subIn.name || '', inPos: subIn.pos || '',
+          outId: subOut.id, outNum: subOut.number, outName: subOut.name || '', outPos: subOut.pos || '',
+          isReentry: isReentryFlag,
+          isDoubleSub: false
+        });
+
         // Record sub for automatic Double Substitution (S ↔ OP) detection
         ML.recentSubs.push({
           side,
@@ -8891,8 +9549,13 @@
           const opSwap = samePointSubs.some(s => s.slotKey === 'OP' && (s.inRoles.includes('S') || s.outRoles.includes('OP')));
           if (hasS && hasOP && (sSwap || opSwap)) {
             ML.doubleSubActive[side] = !ML.doubleSubActive[side];
-            addMLLog(`Double Sub detected: ${side.toUpperCase()} S ↔ OP`, 'sky');
-            showToast(`Double Sub detected (${side.toUpperCase()} S ↔ OP)!`);
+            reconfigureRotationForNewSetter(side);
+            if (ML.subLog?.length >= 2) {
+              ML.subLog[ML.subLog.length - 1].isDoubleSub = true;
+              ML.subLog[ML.subLog.length - 2].isDoubleSub = true;
+            }
+            addMLLog(`Double Sub detected: ${side.toUpperCase()} S ↔ OP (${(side === 'home' ? ML.homeRot : ML.awayRot)})`, 'sky');
+            showToast(`Double Sub detected (${side.toUpperCase()} S ↔ OP → ${side === 'home' ? ML.homeRot : ML.awayRot})`);
           }
         }
 
@@ -9220,7 +9883,7 @@
 
         const oppRecList = getOHAndLReceivers('away');
         const oppRecHtml = oppRecList.map(item => {
-          const s = ML.stats.away.indv[item.player.id] || makeEmptyIndvStats();
+          const s = fs.away?.indv?.[item.player.id] || makeEmptyIndvStats();
           const posPct = pct(s.recPos, s.recTot);
           const posBar = s.recTot > 0 ? Math.round((s.recPos / s.recTot) * 100) : 0;
           return `<div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-1.5">
@@ -9353,9 +10016,9 @@
         } else if (curStatsTab === 'maps') {
           const all = mapSide === 'home' ? ML.homeAll : ML.awayAll;
           if (!mapPlayerId || (mapPlayerId !== 'TEAM' && !all.some(p => p.id === mapPlayerId))) mapPlayerId = 'TEAM';
-          const attSrc = mapPlayerId === 'TEAM' ? ML.stats[mapSide].team.attSq : (ML.stats[mapSide].indv[mapPlayerId]?.attSq || {});
-          const srvSrc = ML.stats[mapSide].team.srvSq || {};
-          const orig = ML.stats[mapSide].team.srvOrigins || { Left: 0, Mid: 0, Right: 0 };
+          const attSrc = mapPlayerId === 'TEAM' ? (fsLive[mapSide]?.team?.attSq || {}) : (fsLive[mapSide]?.indv?.[mapPlayerId]?.attSq || {});
+          const srvSrc = fsLive[mapSide]?.team?.srvSq || {};
+          const orig = fsLive[mapSide]?.team?.srvOrigins || { Left: 0, Mid: 0, Right: 0 };
           const oTot = orig.Left + orig.Mid + orig.Right;
 
           body.innerHTML = `
@@ -9394,7 +10057,7 @@
           const all = side === 'home' ? ML.homeAll : ML.awayAll;
           body.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="text-[10px] uppercase text-slate-400 border-b border-slate-800"><tr><th class="py-2 pr-2">Player</th><th class="py-2 px-1.5 text-center">Att</th><th class="py-2 px-1.5 text-center">Kill</th><th class="py-2 px-1.5 text-center">Err</th><th class="py-2 px-1.5 text-center">+ve%</th><th class="py-2 px-1.5 text-center text-sky-400">IS Eff</th><th class="py-2 px-1.5 text-center text-amber-400">OOS Eff</th><th class="py-2 px-1.5 text-center">Ace</th><th class="py-2 px-1.5 text-center">S.Att</th><th class="py-2 px-1.5 text-center">S.Err</th><th class="py-2 px-1.5 text-center">Rec</th><th class="py-2 px-1.5 text-center">+ve</th><th class="py-2 px-1.5 text-center">=</th><th class="py-2 px-1.5 text-center">-ve</th><th class="py-2 px-1.5 text-center">*-ve</th><th class="py-2 px-1.5 text-center">Blk</th><th class="py-2 px-1.5 text-center text-cyan-400">Dig</th><th class="py-2 px-1.5 text-center text-emerald-400">D+</th><th class="py-2 px-1.5 text-center text-amber-400">D=</th><th class="py-2 px-1.5 text-center text-rose-400">D-</th></tr></thead><tbody class="divide-y divide-slate-800/70">${
             all.map(p => {
-              const s = ML.stats[side].indv[p.id] || makeEmptyIndvStats();
+              const s = fsLive[side]?.indv?.[p.id] || makeEmptyIndvStats();
               return `<tr><td class="py-2 pr-2 font-bold text-white whitespace-nowrap">#${p.number} <span class="text-slate-400 font-medium">${p.pos}</span></td><td class="py-2 px-1.5 text-center">${s.attTot}</td><td class="py-2 px-1.5 text-center text-emerald-400 font-bold">${s.attPts}</td><td class="py-2 px-1.5 text-center text-rose-400">${s.attErr}</td><td class="py-2 px-1.5 text-center">${pct(s.attPts, s.attTot)}</td><td class="py-2 px-1.5 text-center text-sky-300 font-bold">${effStr(s.attIS)}</td><td class="py-2 px-1.5 text-center text-amber-300 font-bold">${effStr(s.attOOS)}</td><td class="py-2 px-1.5 text-center">${s.srvPts}</td><td class="py-2 px-1.5 text-center">${s.srvTot}</td><td class="py-2 px-1.5 text-center">${s.srvErr}</td><td class="py-2 px-1.5 text-center">${s.recTot}</td><td class="py-2 px-1.5 text-center">${s.recPos}</td><td class="py-2 px-1.5 text-center">${s.recEq}</td><td class="py-2 px-1.5 text-center">${s.recNeg}</td><td class="py-2 px-1.5 text-center">${s.recStar}</td><td class="py-2 px-1.5 text-center font-bold">${s.blkPts}</td><td class="py-2 px-1.5 text-center font-bold text-cyan-300">${s.digTot || 0}</td><td class="py-2 px-1.5 text-center text-emerald-300">${s.digPos || 0}</td><td class="py-2 px-1.5 text-center text-amber-300">${s.digEq || 0}</td><td class="py-2 px-1.5 text-center text-rose-300">${s.digNeg || 0}</td></tr>`;
             }).join('')
           }</tbody></table></div>`;
@@ -9415,11 +10078,80 @@
       document.getElementById('stTabAway')?.addEventListener('click', () => { curStatsTab = 'away'; renderLiveStatsModal(); });
       document.getElementById('stTabMaps')?.addEventListener('click', () => { curStatsTab = 'maps'; renderLiveStatsModal(); });
 
+
+      // --- MANUAL SCORE EDITING ---
+      let curEditScoreSide = 'home';
+      function openScoreEditModal(side) {
+        curEditScoreSide = side;
+        const m = document.getElementById('mlScoreEditModal');
+        const title = document.getElementById('mlScoreEditTitle');
+        const input = document.getElementById('mlScoreEditInput');
+        if (!m || !title || !input) return;
+        title.textContent = side === 'home' ? 'Edit Home Score' : 'Edit Away Score';
+        title.className = `text-xs font-extrabold uppercase tracking-wider ${side === 'home' ? 'text-sky-300' : 'text-rose-300'}`;
+        input.value = side === 'home' ? ML.scoreHome : ML.scoreAway;
+        m.classList.remove('hidden'); m.classList.add('flex');
+        setTimeout(() => { input.focus(); input.select(); }, 30);
+      }
+      function closeScoreEditModal() {
+        const m = document.getElementById('mlScoreEditModal');
+        if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+      }
+      document.getElementById('mlScoreHome')?.addEventListener('click', () => openScoreEditModal('home'));
+      document.getElementById('mlScoreAway')?.addEventListener('click', () => openScoreEditModal('away'));
+      document.getElementById('mlScoreEditCloseBtn')?.addEventListener('click', closeScoreEditModal);
+      document.getElementById('mlScoreEditCancelBtn')?.addEventListener('click', closeScoreEditModal);
+      document.getElementById('mlScoreEditMinusBtn')?.addEventListener('click', () => {
+        const inp = document.getElementById('mlScoreEditInput');
+        if (inp) inp.value = Math.max(0, (parseInt(inp.value, 10) || 0) - 1);
+      });
+      document.getElementById('mlScoreEditPlusBtn')?.addEventListener('click', () => {
+        const inp = document.getElementById('mlScoreEditInput');
+        if (inp) inp.value = Math.min(99, (parseInt(inp.value, 10) || 0) + 1);
+      });
+      document.getElementById('mlScoreEditSaveBtn')?.addEventListener('click', () => {
+        const inp = document.getElementById('mlScoreEditInput');
+        const val = Math.max(0, Math.min(99, parseInt(inp?.value, 10) || 0));
+        pushMLHistory();
+        if (curEditScoreSide === 'home') ML.scoreHome = val;
+        else ML.scoreAway = val;
+        addMLLog(`Manual score: ${curEditScoreSide.toUpperCase()} → ${val}`, 'amber');
+        closeScoreEditModal();
+        renderMatchCourt();
+      });
+
       document.getElementById('mlUndoBtn')?.addEventListener('click', () => {
         if (!ML.history.length) return;
-        Object.assign(ML, JSON.parse(ML.history.pop()));
+        const snap = JSON.parse(ML.history.pop());
+        const dBlk = snap.disabledBlockersArr;
+        delete snap.disabledBlockersArr;
+        Object.assign(ML, snap);
+        ML.disabledBlockers = {
+          home: new Set(dBlk?.home || []),
+          away: new Set(dBlk?.away || [])
+        };
+        ML.ballTrail = [];
+        ML.pendingAttack = null;
+        ML.blockContext = null;
+        ML.lastDig = null;
+        ML.blockTouched = null;
+        ML.pointReasonAllocated = false;
+        ML.rallyStep = 'serve';
+        ML.touchCount = 0;
+        ML.activeSide = ML.serving;
+        hideMLPopup();
+        closeQuickPosPopup();
+        if (ML.serving === 'home') {
+          ML.ball = { x: MC.home.x + MC.home.w * (ML.serverX ?? 0.80), y: MC.home.y + MC.home.h + 8 };
+        } else {
+          ML.ball = { x: MC.away.x + MC.away.w * (ML.serverX ?? 0.20), y: MC.away.y - 8 };
+        }
+        const trailLayer = document.getElementById('mcTrailLayer');
+        if (trailLayer) trailLayer.innerHTML = '';
+        document.querySelectorAll('.mc-trail').forEach(el => el.remove());
+        updateMLStatus(`Drag ball to serve (${ML.serving.toUpperCase()})`);
         renderMatchCourt();
-        showToast('Undid last action');
+        showToast('Undid last point');
       });
 
       document.getElementById('mlNextSetBtn')?.addEventListener('click', () => {
@@ -9764,6 +10496,68 @@
           const oTot = orig.Left + orig.Mid + orig.Right;
           const blkTot = (t.blkPts || 0) + (t.blkTouch || 0) + (t.blkErr || 0);
 
+
+          const htRec = Object.assign(makeEmptyTeamStats(), filteredRecStats?.home?.team || {});
+          const atRec = Object.assign(makeEmptyTeamStats(), filteredRecStats?.away?.team || {});
+          const hOppErrRec = (atRec.attErr || 0) + (atRec.srvErr || 0) + (atRec.teamErr || 0);
+          const aOppErrRec = (htRec.attErr || 0) + (htRec.srvErr || 0) + (htRec.teamErr || 0);
+          const qsBothCards = hasAway ? `
+            <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-white">Quick Stats — Both Teams</span>
+                <span class="text-[10px] font-semibold text-slate-400">${curRecSetFilter === 'ALL' ? 'Whole Game' : 'Set ' + curRecSetFilter}</span>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-3 items-center">
+                <div class="grid grid-cols-2 md:grid-cols-1 gap-2">
+                  ${[
+                    { label: 'Attack Pts', h: htRec.attPts || 0, a: atRec.attPts || 0 },
+                    { label: 'Serve Pts',  h: htRec.srvPts || 0, a: atRec.srvPts || 0 },
+                    { label: 'Block Pts',  h: htRec.blkPts || 0, a: atRec.blkPts || 0 },
+                    { label: 'Opp Errors', h: hOppErrRec,        a: aOppErrRec }
+                  ].map(r => `<div class="bg-slate-950/60 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between tabular-nums">
+                    <span class="text-[10px] font-bold uppercase text-slate-400">${r.label}</span>
+                    <span class="flex items-center gap-2 font-extrabold text-sm"><span class="text-sky-400">${r.h}</span><span class="text-slate-600 text-xs">–</span><span class="text-rose-400">${r.a}</span></span>
+                  </div>`).join('')}
+                </div>
+                <div class="flex items-center justify-center">${buildFullCourtSetDiagram(htRec.attDist || makeEmptyDist(), atRec.attDist || makeEmptyDist())}</div>
+              </div>
+            </div>` : '';
+
+          const slKeys = Object.keys(rec.startingLineups || {}).sort((a, b) => Number(a) - Number(b)).filter(k => curRecSetFilter === 'ALL' || String(k) === String(curRecSetFilter));
+          const subFiltered = (rec.subLog || []).filter(s => (curRecSetFilter === 'ALL' || String(s.setNum) === String(curRecSetFilter)) && (hasAway || s.side === 'home'));
+          const lineupSubHtml = (slKeys.length || subFiltered.length) ? `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              ${slKeys.length ? `<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 flex flex-col gap-2">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-white">Starting 6 Lineups</span>
+                <div class="flex flex-col gap-2">
+                  ${slKeys.map(k => {
+                    const sl = rec.startingLineups[k];
+                    const fmt6 = (arr, cls) => (arr || []).map((p, zi) => p ? `<span class="px-1.5 py-0.5 rounded ${cls} text-[10px] font-bold tabular-nums">Z${zi+1} #${p.number} ${p.pos||''}</span>` : '').join('');
+                    return `<div class="bg-slate-950/50 border border-slate-800 rounded-xl p-2 flex flex-col gap-1.5">
+                      <div class="text-[10px] font-extrabold text-slate-300">Set ${k} <span class="text-slate-500 font-semibold">· Rot ${sl.homeRot||'S1'}/${sl.awayRot||'S1'}</span></div>
+                      <div class="flex flex-wrap gap-1">${fmt6(sl.home, 'bg-sky-500/20 text-sky-200 border border-sky-400/30')}</div>
+                      ${hasAway && sl.away?.length ? `<div class="flex flex-wrap gap-1">${fmt6(sl.away, 'bg-rose-500/20 text-rose-200 border border-rose-400/30')}</div>` : ''}
+                    </div>`;
+                  }).join('')}
+                </div>
+              </div>` : ''}
+              ${subFiltered.length ? `<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 flex flex-col gap-2">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-white">Substitutions (${subFiltered.length})</span>
+                <div class="overflow-x-auto"><table class="w-full text-[11px]">
+                  <thead class="text-[9px] uppercase text-slate-400 border-b border-slate-800"><tr><th class="py-1 text-left">Set</th><th class="py-1 text-left">Side</th><th class="py-1 text-center">Score</th><th class="py-1 text-left">In ↔ Out</th><th class="py-1 text-right">Type</th></tr></thead>
+                  <tbody class="divide-y divide-slate-800/70">
+                    ${subFiltered.map(s => `<tr>
+                      <td class="py-1 text-slate-400 tabular-nums">S${s.setNum}</td>
+                      <td class="py-1 font-bold ${s.side === 'home' ? 'text-sky-400' : 'text-rose-400'}">${s.side.toUpperCase()}</td>
+                      <td class="py-1 text-center text-slate-300 tabular-nums">${s.scoreHome}–${s.scoreAway}</td>
+                      <td class="py-1 font-bold text-white tabular-nums">#${s.inNum} ${s.inPos||''} ↔ #${s.outNum} ${s.outPos||''} <span class="text-slate-500 font-normal">(${s.slotKey||''})</span></td>
+                      <td class="py-1 text-right text-[10px] font-bold ${s.isDoubleSub ? 'text-cyan-300' : s.isReentry ? 'text-emerald-300' : 'text-amber-300'}">${s.isDoubleSub ? '2×Sub' : s.isReentry ? 'Re-entry' : 'Sub'}</td>
+                    </tr>`).join('')}
+                  </tbody>
+                </table></div>
+              </div>` : ''}
+            </div>` : '';
+
           const rotRows = ['S1', 'S6', 'S5', 'S4', 'S3', 'S2'].map(r => {
             const rs = rotStats[r] || { soTot: 0, soWon: 0, bpTot: 0, bpWon: 0, ptsLost: 0, srvTot: 0 };
             const soPct = rs.soTot > 0 ? Math.round((rs.soWon / rs.soTot) * 100) + '%' : '—';
@@ -9780,6 +10574,7 @@
           }).join('');
 
           wrap.innerHTML = `
+            <div class="flex flex-col gap-3.5 mb-3.5">${qsBothCards}${lineupSubHtml}</div>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
               ${recStatTableCard('Attack', 'zap', sideAccentText, [
                 ['Attempts', t.attTot || 0],
@@ -10343,6 +11138,33 @@
         const fmtSys = (o) => o && o.tot ? `${o.pts}/${o.tot} (${pct(o.pts, o.tot)} · Eff ${effStr(o)})` : '—';
         const blkTot = (t.blkPts || 0) + (t.blkTouch || 0) + (t.blkErr || 0);
         const toList = (rec.timeoutLog || []).filter(x => setFilterLabel === 'Whole Game' || ('Set ' + x.setNum) === setFilterLabel);
+        const htPdf = Object.assign(makeEmptyTeamStats(), fs?.home?.team || {});
+        const atPdf = Object.assign(makeEmptyTeamStats(), fs?.away?.team || {});
+        const hOppErrPdf = (atPdf.attErr || 0) + (atPdf.srvErr || 0) + (atPdf.teamErr || 0);
+        const aOppErrPdf = (htPdf.attErr || 0) + (htPdf.srvErr || 0) + (htPdf.teamErr || 0);
+        const slPdfKeys = Object.keys(rec.startingLineups || {}).sort((a, b) => Number(a) - Number(b)).filter(k => setFilterLabel === 'Whole Game' || ('Set ' + k) === setFilterLabel);
+        const subPdfList = (rec.subLog || []).filter(s => setFilterLabel === 'Whole Game' || ('Set ' + s.setNum) === setFilterLabel);
+        const pdfQsSection = `<h2 class="sec">Quick Stats — Both Teams</h2>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center;margin-bottom:14px">
+            <table><thead><tr><th>Metric</th><th class="num" style="color:#0284c7">HOME</th><th class="num" style="color:#e11d48">AWAY</th></tr></thead><tbody>
+              <tr><td>Attack Pts</td><td class="num"><strong>${htPdf.attPts||0}</strong></td><td class="num"><strong>${atPdf.attPts||0}</strong></td></tr>
+              <tr><td>Serve Pts (Aces)</td><td class="num"><strong>${htPdf.srvPts||0}</strong></td><td class="num"><strong>${atPdf.srvPts||0}</strong></td></tr>
+              <tr><td>Block Pts</td><td class="num"><strong>${htPdf.blkPts||0}</strong></td><td class="num"><strong>${atPdf.blkPts||0}</strong></td></tr>
+              <tr><td>Opponent Errors</td><td class="num"><strong>${hOppErrPdf}</strong></td><td class="num"><strong>${aOppErrPdf}</strong></td></tr>
+              <tr><td>Set Distribution (Att)</td><td class="num">${(htPdf.attDist?.frOH||0)+(htPdf.attDist?.OP||0)+(htPdf.attDist?.MB||0)+(htPdf.attDist?.brOH||0)+(htPdf.attDist?.Dump||0)}</td><td class="num">${(atPdf.attDist?.frOH||0)+(atPdf.attDist?.OP||0)+(atPdf.attDist?.MB||0)+(atPdf.attDist?.brOH||0)+(atPdf.attDist?.Dump||0)}</td></tr>
+            </tbody></table>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;justify-items:center">
+              ${pdfCourtDistSvg('HOME Set Dist', htPdf.attDist || {})}
+              ${pdfCourtDistSvg('AWAY Set Dist', atPdf.attDist || {})}
+            </div>
+          </div>`;
+        const pdfLineupSubSection = `${slPdfKeys.length ? `<h2 class="sec">Starting 6 Lineups</h2><table><thead><tr><th>Set</th><th>Home (Z1→Z6)</th><th>Away (Z1→Z6)</th><th>Rot (H/A)</th></tr></thead><tbody>${slPdfKeys.map(k => {
+          const sl = rec.startingLineups[k];
+          const f6 = (a) => (a||[]).map((p,i)=> p ? `Z${i+1}:#${p.number}` : '—').join(' · ');
+          return `<tr><td><strong>Set ${k}</strong></td><td>${f6(sl.home)}</td><td>${sl.away?.length ? f6(sl.away) : '—'}</td><td>${sl.homeRot||'S1'}/${sl.awayRot||'S1'}</td></tr>`;
+        }).join('')}</tbody></table>` : ''}
+        ${subPdfList.length ? `<h2 class="sec">Substitutions</h2><table><thead><tr><th>Set</th><th>Side</th><th class="num">Score</th><th>In ↔ Out</th><th>Type</th></tr></thead><tbody>${subPdfList.map(s => `<tr><td>Set ${s.setNum}</td><td>${s.side.toUpperCase()}</td><td class="num">${s.scoreHome}–${s.scoreAway}</td><td>#${s.inNum} ${s.inPos||''} ↔ #${s.outNum} ${s.outPos||''} (${s.slotKey||''})</td><td>${s.isDoubleSub ? '2×Sub' : s.isReentry ? 'Re-entry' : 'Sub'}</td></tr>`).join('')}</tbody></table>` : ''}`;
+
         const posOrder = ['S', 'OH', 'OP', 'MB', 'L', 'SS'];
         const sortedPlayers = [...roster].sort((a, b) => {
           const pa = posOrder.indexOf(a.pos || 'OH'), pb = posOrder.indexOf(b.pos || 'OH');
@@ -10399,6 +11221,7 @@
           <h1>${rec.name} <span style="color:${accent};font-size:14px;vertical-align:middle">(${side.toUpperCase()})</span></h1>
           <div class="meta">${rec.date || ''} · Sets ${rec.setsHome || 0}–${rec.setsAway || 0} (${(rec.setScores || []).join(', ') || '—'}) · Scope: <strong>${setFilterLabel}</strong> · Generated by LIVELOGGER</div>
 
+          ${pdfQsSection}
           <h2 class="sec">Team Statistics</h2>
           <div class="grid3">
             <div class="card"><h3>Attack</h3><table>
@@ -10452,6 +11275,7 @@
           }).join('')}
           </tbody></table>
 
+          ${pdfLineupSubSection}
           ${toList.length ? `<h2 class="sec">Timeouts</h2><table><thead><tr><th>Set</th><th>Side</th><th class="num">Score</th><th>Rotations (H/A)</th></tr></thead><tbody>${toList.map(x => `<tr><td>Set ${x.setNum}</td><td>${x.side.toUpperCase()}</td><td class="num">${x.scoreHome}–${x.scoreAway}</td><td>${x.rotHome}/${x.rotAway}</td></tr>`).join('')}</tbody></table>` : ''}
 
           <h2 class="sec pb">Court Maps (16-Grid) & Set Distribution</h2>
@@ -11802,5 +12626,44 @@
       return { enterApp, isReady: () => ready };
     })();
   </script>
+
+  <!-- Manual Score Edit Modal -->
+  <div id="mlScoreEditModal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-[280px] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-4 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <span id="mlScoreEditTitle" class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Edit Home Score</span>
+        <button type="button" id="mlScoreEditCloseBtn" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-xs font-bold">×</button>
+      </div>
+      <div class="flex items-center justify-center gap-3">
+        <button type="button" id="mlScoreEditMinusBtn" class="w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xl font-extrabold transition">−</button>
+        <input type="number" id="mlScoreEditInput" min="0" max="99" class="w-20 h-12 text-center text-3xl font-extrabold tabular-nums bg-slate-950 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-sky-400" />
+        <button type="button" id="mlScoreEditPlusBtn" class="w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xl font-extrabold transition">+</button>
+      </div>
+      <div class="flex items-center gap-2 pt-1">
+        <button type="button" id="mlScoreEditCancelBtn" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition">Cancel</button>
+        <button type="button" id="mlScoreEditSaveBtn" class="flex-1 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold transition">Update</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Substate Variation Name Modal -->
+  <div id="substateNameModal" class="fixed inset-0 z-[92] hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-[300px] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-4 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <span id="substateModalTitle" class="text-xs font-extrabold uppercase tracking-wider text-orange-300">New Variation</span>
+        <button type="button" id="substateModalCloseBtn" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-xs font-bold">×</button>
+      </div>
+      <div class="flex flex-col gap-1">
+        <span id="substateModalSub" class="text-[11px] text-slate-400 font-medium">Variation label (e.g., a, b, Stack)</span>
+        <input type="text" id="substateNameInput" maxlength="20" placeholder="a" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm font-bold focus:outline-none focus:border-orange-400" />
+      </div>
+      <div class="flex items-center gap-2 pt-1">
+        <button type="button" id="substateModalCancelBtn" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition">Cancel</button>
+        <button type="button" id="substateModalSaveBtn" class="flex-1 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-extrabold transition">Save</button>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>
