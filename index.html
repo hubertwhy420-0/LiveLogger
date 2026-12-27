@@ -11983,24 +11983,67 @@
         return printCss + fullHtml;
       }
 
-      function printHtmlViaIframe(fullHtml) {
-        const printable = injectPrintPageRules(fullHtml);
-        const ifr = document.createElement('iframe');
-        ifr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none;';
-        document.body.appendChild(ifr);
-        const idoc = ifr.contentDocument || ifr.contentWindow?.document;
-        if (!idoc) { ifr.remove(); return false; }
-        idoc.open();
-        idoc.write(printable);
-        idoc.close();
-        setTimeout(() => {
-          try {
-            ifr.contentWindow?.focus();
-            ifr.contentWindow?.print();
-          } catch {}
-          setTimeout(() => ifr.remove(), 1800);
-        }, 260);
+      function printHtmlDirect(fullHtml) {
+        // Remove any previous print root
+        document.getElementById('llPrintRoot')?.remove();
+        document.getElementById('llPrintStyle')?.remove();
+
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(fullHtml, 'text/html');
+        const innerStyles = Array.from(doc.querySelectorAll('style')).map(el => el.textContent || '').join('\n');
+
+        const printRoot = document.createElement('div');
+        printRoot.id = 'llPrintRoot';
+        printRoot.innerHTML = `<style>${innerStyles}</style>${doc.body.innerHTML}`;
+        document.body.appendChild(printRoot);
+
+        const st = document.createElement('style');
+        st.id = 'llPrintStyle';
+        st.textContent = `
+          #llPrintRoot { display: none; }
+          @page { size: A4 portrait; margin: 8mm; }
+          @media print {
+            body > *:not(#llPrintRoot) { display: none !important; }
+            html, body {
+              margin: 0 !important;
+              padding: 0 !important;
+              background: #ffffff !important;
+              color: #0f172a !important;
+              height: auto !important;
+              overflow: visible !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            #llPrintRoot {
+              display: block !important;
+              position: static !important;
+              width: 100% !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              background: #ffffff !important;
+              color: #0f172a !important;
+            }
+            #llPrintRoot * {
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+          }
+        `;
+        document.head.appendChild(st);
+
+        // Synchronous call right inside the tap gesture — works reliably on iPadOS, iOS, macOS, Windows, Android!
+        const cleanupPrint = () => {
+          document.getElementById('llPrintRoot')?.remove();
+          document.getElementById('llPrintStyle')?.remove();
+          window.removeEventListener('afterprint', cleanupPrint);
+        };
+        window.addEventListener('afterprint', cleanupPrint);
+        window.print();
         return true;
+      }
+
+      function printHtmlViaIframe(fullHtml) {
+        return printHtmlDirect(fullHtml);
       }
 
       function triggerBlobDownload(blob, filename) {
@@ -12114,7 +12157,7 @@
         closeBtn.type = 'button';
         closeBtn.textContent = 'Close';
         closeBtn.style.cssText = `${btnBase}background:#1e293b;color:#cbd5e1;border:1px solid #334155;`;
-        closeBtn.addEventListener('click', () => { bar.remove(); overlay.remove(); });
+        closeBtn.addEventListener('click', () => { bar.remove(); overlay.remove(); document.getElementById('llPrintRoot')?.remove(); document.getElementById('llPrintStyle')?.remove(); });
         bar.appendChild(closeBtn);
 
         document.body.appendChild(overlay);
