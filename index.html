@@ -12188,10 +12188,793 @@
         notifyFn(isIOS ? 'Tap Save Vector PDF (Print) for crisp PDF' : 'Ready — Print / Save PDF gives crisp vector output');
       }
 
+
+      // =====================================================================
+      // PURE-VECTOR jsPDF EXPORTER (Zero html2canvas, zero blur, iPad PWA safe!)
+      // =====================================================================
+      function ensureJsPdf() {
+        const existing = window.jspdf?.jsPDF || window.jsPDF;
+        if (existing) return Promise.resolve(existing);
+        return new Promise((resolve) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+          s.async = true;
+          const timer = setTimeout(() => resolve(null), 12000);
+          s.onload = () => {
+            clearTimeout(timer);
+            resolve(window.jspdf?.jsPDF || window.jsPDF || null);
+          };
+          s.onerror = () => { clearTimeout(timer); resolve(null); };
+          document.head.appendChild(s);
+        });
+      }
+
+      function deliverJsPdfBlob(doc, filename, notifyFn) {
+        const notify = notifyFn || ((m) => { if (typeof showToast === 'function') showToast(m); });
+        const blob = doc.output('blob');
+        const isIOS = isIOSOrTouchMac();
+        const isMobile = isIOS || /Android/i.test(navigator.userAgent || '');
+
+        if (!isMobile) {
+          triggerBlobDownload(blob, filename);
+          notify(`Downloaded ${filename}`);
+          return;
+        }
+
+        // iPadOS / iOS / Mobile PWA-safe direct-tap Share Sheet bar
+        document.getElementById('llPdfShareModal')?.remove();
+        const modal = document.createElement('div');
+        modal.id = 'llPdfShareModal';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:20100;background:rgba(2,6,23,0.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;';
+
+        const card = document.createElement('div');
+        card.style.cssText = 'background:#0f172a;border:1px solid #334155;border-radius:18px;padding:18px 20px;max-width:340px;width:100%;color:#f8fafc;font-family:Inter,system-ui,sans-serif;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.6);display:flex;flex-direction:column;gap:10px;';
+
+        const title = document.createElement('div');
+        title.textContent = 'PDF Ready';
+        title.style.cssText = 'font-size:15px;font-weight:900;letter-spacing:-0.01em;';
+        card.appendChild(title);
+
+        const sub = document.createElement('div');
+        sub.textContent = filename;
+        sub.style.cssText = 'font-size:11px;color:#94a3b8;word-break:break-all;';
+        card.appendChild(sub);
+
+        const btnRow = document.createElement('div');
+        btnRow.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-top:4px;';
+
+        let pdfFile = null;
+        let canShare = false;
+        try {
+          pdfFile = new File([blob], filename, { type: 'application/pdf' });
+          canShare = !!(navigator.canShare && navigator.canShare({ files: [pdfFile] }));
+        } catch {}
+
+        if (canShare && pdfFile) {
+          const shareBtn = document.createElement('button');
+          shareBtn.type = 'button';
+          shareBtn.textContent = 'Share / Save to Files';
+          shareBtn.style.cssText = 'background:#0284c7;color:#fff;border:0;border-radius:12px;padding:11px 14px;font-size:13px;font-weight:800;cursor:pointer;';
+          shareBtn.addEventListener('click', async () => {
+            try {
+              await navigator.share({ files: [pdfFile], title: filename });
+              notify(`Shared ${filename}`);
+              modal.remove();
+            } catch (err) {
+              if (err?.name !== 'AbortError') {
+                triggerBlobDownload(blob, filename);
+                notify(`Downloaded ${filename}`);
+              }
+            }
+          });
+          btnRow.appendChild(shareBtn);
+        }
+
+        const dlBtn = document.createElement('button');
+        dlBtn.type = 'button';
+        dlBtn.textContent = 'Download PDF';
+        dlBtn.style.cssText = 'background:#059669;color:#fff;border:0;border-radius:12px;padding:10px 14px;font-size:12px;font-weight:800;cursor:pointer;';
+        dlBtn.addEventListener('click', () => {
+          triggerBlobDownload(blob, filename);
+          notify(`Downloaded ${filename}`);
+        });
+        btnRow.appendChild(dlBtn);
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.textContent = 'Close';
+        closeBtn.style.cssText = 'background:#1e293b;color:#cbd5e1;border:1px solid #334155;border-radius:12px;padding:9px 14px;font-size:12px;font-weight:700;cursor:pointer;';
+        closeBtn.addEventListener('click', () => modal.remove());
+        btnRow.appendChild(closeBtn);
+
+        card.appendChild(btnRow);
+        modal.appendChild(card);
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+        document.body.appendChild(modal);
+        notify('PDF ready — tap Share / Save to Files');
+      }
+
+      // Draw a single vector mini-court (used by Rotations S1-S6 PDF)
+      function drawVectorMiniCourt(doc, x, y, w, h, coords, rosterObj, title, badgeText) {
+        const roleColors = {
+          S:  [2, 132, 199],
+          OH: [5, 150, 105],
+          MB: [217, 119, 6],
+          OP: [225, 29, 72],
+          L:  [124, 58, 237]
+        };
+
+        // Card frame & free-zone background
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.28);
+        doc.roundedRect(x, y, w, h, 1.8, 1.8, 'FD');
+
+        // Title
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.2);
+        doc.setTextColor(15, 23, 42);
+        doc.text(String(title || '').slice(0, 22), x + 2.2, y + 4.3);
+
+        // Optional VAR badge
+        if (badgeText) {
+          doc.setFillColor(255, 247, 237);
+          doc.setDrawColor(253, 186, 116);
+          doc.setLineWidth(0.25);
+          doc.roundedRect(x + w - 10.5, y + 1.3, 8.8, 3.6, 1.2, 1.2, 'FD');
+          doc.setFontSize(5);
+          doc.setTextColor(194, 65, 12);
+          doc.text(badgeText, x + w - 6.1, y + 3.8, { align: 'center' });
+        }
+
+        // Playing court inside generous free-zone margins (prevents any clipping!)
+        const padX = 5.2, topY = y + 6.8, botPad = 4.6;
+        const cw = w - padX * 2, ch = h - (topY - y) - botPad;
+        const cx0 = x + padX;
+
+        doc.setFillColor(255, 247, 237);
+        doc.setDrawColor(51, 65, 85);
+        doc.setLineWidth(0.35);
+        doc.rect(cx0, topY, cw, ch, 'FD');
+
+        // Subtle lane guides
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.18);
+        doc.line(cx0 + cw / 3, topY, cx0 + cw / 3, topY + ch);
+        doc.line(cx0 + (cw * 2) / 3, topY, cx0 + (cw * 2) / 3, topY + ch);
+
+        // Dashed 3m attack line
+        doc.setDrawColor(71, 85, 105);
+        doc.setLineWidth(0.22);
+        if (typeof doc.setLineDashPattern === 'function') doc.setLineDashPattern([1, 0.8], 0);
+        doc.line(cx0, topY + ch / 3, cx0 + cw, topY + ch / 3);
+        if (typeof doc.setLineDashPattern === 'function') doc.setLineDashPattern([], 0);
+
+        // Thick net line
+        doc.setDrawColor(15, 23, 42);
+        doc.setLineWidth(0.65);
+        doc.line(cx0 - 1.1, topY, cx0 + cw + 1.1, topY);
+
+        // Players (clamped inside free zone so dots/labels are 100% visible)
+        const r = 2.65;
+        Object.entries(coords || {}).forEach(([roleKey, pt]) => {
+          if (!pt || typeof pt.x !== 'number' || typeof pt.y !== 'number') return;
+          const rawX = cx0 + pt.x * cw;
+          const rawY = topY + pt.y * ch;
+          const px = Math.max(x + r + 0.9, Math.min(x + w - r - 0.9, rawX));
+          const py = Math.max(topY + r + 0.5, Math.min(y + h - r - 2.1, rawY));
+          const baseRole = roleKey.startsWith('OH') ? 'OH' : (roleKey.startsWith('MB') ? 'MB' : roleKey);
+          const col = roleColors[baseRole] || [51, 65, 85];
+          const pl = rosterObj?.[roleKey];
+          const numTxt = pl?.number ? String(pl.number) : roleKey;
+
+          doc.setFillColor(col[0], col[1], col[2]);
+          doc.setDrawColor(255, 255, 255);
+          doc.setLineWidth(0.35);
+          doc.circle(px, py, r, 'FD');
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(5.7);
+          doc.setTextColor(255, 255, 255);
+          doc.text(numTxt, px, py + 1.05, { align: 'center' });
+
+          doc.setFontSize(4.2);
+          doc.setTextColor(51, 65, 85);
+          doc.text(roleKey, px, py + r + 1.9, { align: 'center' });
+        });
+      }
+
+      async function exportRotationsVectorPdf(formId) {
+        const fsObj = state.formationSets?.[formId];
+        if (!fsObj) { showToast('No formation set selected'); return; }
+        const safeName = `${(fsObj.name || 'rotations').replace(/[^a-zA-Z0-9_-]+/g, '_')}_S1_S6.pdf`;
+
+        showToast('Generating vector Rotations PDF…');
+        const JsPDF = await ensureJsPdf();
+        if (!JsPDF) {
+          // Offline fallback: HTML preview
+          await saveHtmlAsPdfUniversal({ fullHtml: buildRotationsExportHtml(formId), safeName: safeName.replace(/\.pdf$/, '') });
+          return;
+        }
+
+        const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+        const pageW = 210, marginX = 9, contentW = pageW - marginX * 2;
+        const cols = 4, gap = 3;
+        const cardW = (contentW - gap * (cols - 1)) / cols;
+        const cardH = 44;
+        const name = fsObj.name || 'Formation Set';
+        const rosterObj = fsObj.roster || state.roster || {};
+        const dateStr = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+
+        ROTATION_SEQUENCE.forEach((rotId, rIdx) => {
+          if (rIdx > 0) doc.addPage();
+          // Header
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(14);
+          doc.setTextColor(15, 23, 42);
+          doc.text(`${name} — ${rotId}`, marginX, 13);
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.5);
+          doc.setTextColor(100, 116, 139);
+          doc.text(`Exported ${dateStr} · All formations & variations`, marginX, 17.5);
+
+          // Zone strip on right
+          const zMap = ROTATION_ZONES[rotId] || {};
+          const zText = [4, 3, 2, 5, 6, 1].map(z => `Z${z}:${zMap[z] || '-'}`).join('   ');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(7.2);
+          doc.setTextColor(51, 65, 85);
+          doc.text(zText, pageW - marginX, 13.5, { align: 'right' });
+
+          doc.setDrawColor(15, 23, 42);
+          doc.setLineWidth(0.55);
+          doc.line(marginX, 20.5, pageW - marginX, 20.5);
+
+          // 11 standard phases in clean 4-col grid
+          let curY = 24;
+          STATES.forEach((st, idx) => {
+            const c = idx % cols;
+            const r = Math.floor(idx / cols);
+            const px = marginX + c * (cardW + gap);
+            const py = curY + r * (cardH + gap);
+            const coords = fsObj.formations?.[rotId]?.[st.id]
+              || (st.id.startsWith('oos_') ? buildDefaultOOSCover(rotId, st.id)
+                  : st.id === 'setter_first' ? buildDefaultSetterFirst(rotId)
+                  : buildDefaultNeutralDefense(rotId));
+            drawVectorMiniCourt(doc, px, py, cardW, cardH, coords, rosterObj, st.short || st.label, '');
+          });
+
+          const phaseRows = Math.ceil(STATES.length / cols);
+          curY = curY + phaseRows * (cardH + gap) + 3;
+
+          // Variations / Substates section (never splits mid-card)
+          const subGroups = getAllSubstatesForRotation(formId, rotId);
+          if (subGroups.length) {
+            const varList = [];
+            subGroups.forEach(({ phaseId, list }) => {
+              const stMeta = getStateMeta(phaseId);
+              list.forEach(item => varList.push({ title: `${stMeta.short || phaseId}: ${item.label}`, coords: item.coords }));
+            });
+
+            if (curY + 12 + cardH > 286) {
+              doc.addPage();
+              curY = 14;
+            }
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.2);
+            doc.setTextColor(194, 65, 12);
+            doc.text(`VARIATIONS / SUBSTATES (${rotId})`, marginX, curY + 2);
+            curY += 5;
+
+            varList.forEach((v, vIdx) => {
+              const c = vIdx % cols;
+              if (c === 0 && vIdx > 0) curY += cardH + gap;
+              if (curY + cardH > 286) {
+                doc.addPage();
+                curY = 14;
+              }
+              const px = marginX + c * (cardW + gap);
+              drawVectorMiniCourt(doc, px, curY, cardW, cardH, v.coords, rosterObj, v.title, 'VAR');
+            });
+          }
+        });
+
+        deliverJsPdfBlob(doc, safeName, showToast);
+      }
+
+      // Draw a vector 16-grid map (NET strictly at TOP: sq 1..4)
+      function drawVector16Grid(doc, x, y, size, title, mapObj, mode, isCount, accentColor) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.8);
+        doc.setTextColor(51, 65, 85);
+        doc.text(title, x + size / 2, y, { align: 'center' });
+
+        doc.setFontSize(5.5);
+        doc.setTextColor(71, 85, 105);
+        doc.text('NET', x + size / 2, y + 3.2, { align: 'center' });
+
+        doc.setDrawColor(15, 23, 42);
+        doc.setLineWidth(0.7);
+        doc.line(x - 1, y + 4.3, x + size + 1, y + 4.3);
+
+        const gy = y + 5.2;
+        const cell = size / 4;
+        let totalCnt = 0;
+        if (isCount) { for (let sq = 1; sq <= 16; sq++) totalCnt += (mapObj?.[sq] || 0); }
+
+        for (let sq = 1; sq <= 16; sq++) {
+          const r = Math.floor((sq - 1) / 4);
+          const c = (sq - 1) % 4;
+          const cx = x + c * cell, cy = gy + r * cell;
+          let bg = [241, 245, 249], fg = [148, 163, 184], main = '—', sub = '0';
+
+          if (isCount) {
+            const cnt = mapObj?.[sq] || 0;
+            const share = totalCnt > 0 ? Math.round((cnt / totalCnt) * 100) : 0;
+            main = String(cnt);
+            sub = cnt > 0 ? `${share}%` : '—';
+            if (cnt > 0) {
+              fg = [15, 23, 42];
+              if (accentColor === 'amber') bg = share >= 25 ? [252, 211, 77] : share >= 12 ? [253, 230, 138] : [254, 243, 199];
+              else bg = share >= 25 ? [253, 164, 175] : share >= 12 ? [254, 205, 211] : [255, 228, 230];
+            }
+          } else {
+            const rec = mapObj?.[sq];
+            const tot = rec?.tot || 0;
+            const pts = mode === 'serve' ? (rec?.ace || 0) : (rec?.pts || 0);
+            const rate = tot > 0 ? Math.round((pts / tot) * 100) : 0;
+            main = tot > 0 ? `${rate}%` : '—';
+            sub = tot > 0 ? `${pts}/${tot}` : '0';
+            if (tot > 0) {
+              fg = [15, 23, 42];
+              bg = rate >= 60 ? [187, 247, 208] : rate >= 35 ? [186, 230, 253] : [254, 205, 211];
+            }
+          }
+
+          doc.setFillColor(bg[0], bg[1], bg[2]);
+          doc.setDrawColor(203, 213, 225);
+          doc.setLineWidth(0.2);
+          doc.rect(cx, cy, cell, cell, 'FD');
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(4.6);
+          doc.setTextColor(100, 116, 139);
+          doc.text(String(sq), cx + cell / 2, cy + cell * 0.28, { align: 'center' });
+
+          doc.setFontSize(7.2);
+          doc.setTextColor(fg[0], fg[1], fg[2]);
+          doc.text(main, cx + cell / 2, cy + cell * 0.62, { align: 'center' });
+
+          doc.setFontSize(4.8);
+          doc.setTextColor(fg[0], fg[1], fg[2]);
+          doc.text(sub, cx + cell / 2, cy + cell * 0.87, { align: 'center' });
+        }
+      }
+
+      // Draw a vector Set Distribution half court (NO (L)/(R), shows % + attempts · eff%)
+      function drawVectorSetDistCourt(doc, x, y, size, title, d, dStats) {
+        const dist = d || {};
+        const tot = (dist.frOH || 0) + (dist.OP || 0) + (dist.MB || 0) + (dist.brOH || 0) + (dist.Dump || 0);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.8);
+        doc.setTextColor(51, 65, 85);
+        doc.text(`${title} (${tot})`, x + size / 2, y, { align: 'center' });
+
+        const cy0 = y + 2.4;
+        doc.setFillColor(226, 165, 105);
+        doc.setDrawColor(148, 163, 184);
+        doc.setLineWidth(0.25);
+        doc.rect(x, cy0, size, size, 'FD');
+
+        // 3m line
+        doc.setDrawColor(255, 255, 255);
+        doc.setLineWidth(0.45);
+        doc.line(x, cy0 + size / 3, x + size, cy0 + size / 3);
+
+        // Net
+        doc.setDrawColor(15, 23, 42);
+        doc.setLineWidth(0.8);
+        doc.line(x - 1.2, cy0, x + size + 1.2, cy0);
+
+        const zones = [
+          { k: 'frOH', l: 'OH',   px: 0.18, py: 0.17 },
+          { k: 'MB',   l: 'MB',   px: 0.50, py: 0.17 },
+          { k: 'OP',   l: 'OP',   px: 0.82, py: 0.17 },
+          { k: 'brOH', l: 'Pipe', px: 0.50, py: 0.70 }
+        ];
+        zones.forEach(z => {
+          const c = dist[z.k] || 0;
+          const share = tot > 0 ? Math.round((c / tot) * 100) : 0;
+          const st = dStats?.[z.k];
+          let effTxt = '—', effCol = [51, 65, 85];
+          if (st && st.tot > 0) {
+            const ev = Math.round(((st.pts - st.err) / st.tot) * 100);
+            effTxt = `${ev > 0 ? '+' : ''}${ev}%`;
+            effCol = ev > 0 ? [21, 128, 61] : ev < 0 ? [190, 18, 60] : [51, 65, 85];
+          }
+          const zx = x + z.px * size, zy = cy0 + z.py * size;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(5.8);
+          doc.setTextColor(15, 23, 42);
+          doc.text(z.l, zx, zy - 3.0, { align: 'center' });
+
+          doc.setFontSize(10.5);
+          doc.text(`${share}%`, zx, zy + 1.2, { align: 'center' });
+
+          doc.setFontSize(5.4);
+          doc.setTextColor(effCol[0], effCol[1], effCol[2]);
+          doc.text(`${c} · ${effTxt}`, zx, zy + 4.5, { align: 'center' });
+        });
+      }
+
+      async function exportMatchReportVectorPdf({ rec, side, fs, setFilterLabel, notify }) {
+        const notifyFn = notify || showToast;
+        const safeName = `${(rec.name || 'match').replace(/[^a-zA-Z0-9_-]+/g, '_')}_${side}_${setFilterLabel.replace(/[^a-zA-Z0-9]+/g, '_')}.pdf`;
+
+        notifyFn('Generating vector Match PDF…');
+        const JsPDF = await ensureJsPdf();
+        if (!JsPDF) {
+          const fullHtml = buildComprehensivePdfHtml({ rec, side, fs, setFilterLabel });
+          await saveHtmlAsPdfUniversal({ fullHtml, safeName: safeName.replace(/\.pdf$/, ''), notify: notifyFn });
+          return;
+        }
+
+        const ss = fs?.[side] || { team: makeEmptyTeamStats(), indv: {}, rotStats: makeEmptyRotStats() };
+        const t = Object.assign(makeEmptyTeamStats(), ss.team || {});
+        const ht = Object.assign(makeEmptyTeamStats(), fs?.home?.team || {});
+        const at = Object.assign(makeEmptyTeamStats(), fs?.away?.team || {});
+        const rs = ss.rotStats || makeEmptyRotStats();
+        const roster = (typeof getRecRosterList === 'function' ? getRecRosterList(rec, side) : (side === 'home' ? rec.homeAll : rec.awayAll)) || [];
+        const oppSide = side === 'home' ? 'away' : 'home';
+        const setFilterMatch = (e) => setFilterLabel === 'Whole Game' || !e.setNum || ('Set ' + e.setNum) === setFilterLabel;
+
+        const srvMissedMap = {};
+        (rec.serveLog || []).filter(e => setFilterMatch(e) && e.outcome === 'ace' && (e.recSide ? e.recSide === side : e.side === oppSide)).forEach(e => {
+          if (e.sq) srvMissedMap[e.sq] = (srvMissedMap[e.sq] || 0) + 1;
+        });
+        const attMissedMap = {};
+        (rec.hitLog || []).filter(e => setFilterMatch(e) && e.outcome === 'kill' && (e.defSide ? e.defSide === side : e.side === oppSide)).forEach(e => {
+          if (e.sq) attMissedMap[e.sq] = (attMissedMap[e.sq] || 0) + 1;
+        });
+
+        const pctStr = (a, b) => b > 0 ? `${Math.round((a / b) * 100)}%` : '—';
+        const effStr = (pts, err, tot) => {
+          if (!tot) return '—';
+          const v = Math.round(((pts - err) / tot) * 100);
+          return `${v > 0 ? '+' : ''}${v}%`;
+        };
+        const accent = side === 'away' ? [225, 29, 72] : [2, 132, 199];
+
+        const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+        const pageW = 210, mx = 10, cw = pageW - mx * 2;
+
+        // ---------- PAGE 1: Header, Quick Stats, Team Stats, Rotation Table ----------
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(15);
+        doc.setTextColor(15, 23, 42);
+        const titleTxt = `${rec.name || 'Match'} (${side.toUpperCase()})`;
+        doc.text(titleTxt, mx, 14);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+        const scoresTxt = (rec.setScores || []).join(', ');
+        doc.text(`${rec.date || ''} · Sets ${rec.setsHome || 0}–${rec.setsAway || 0}${scoresTxt ? ` (${scoresTxt})` : ''} · Scope: ${setFilterLabel}`, mx, 19);
+
+        doc.setDrawColor(accent[0], accent[1], accent[2]);
+        doc.setLineWidth(0.7);
+        doc.line(mx, 21.5, pageW - mx, 21.5);
+
+        // Quick Stats — Both Teams + mini Set Dist courts
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(71, 85, 105);
+        doc.text('QUICK STATS — BOTH TEAMS', mx, 27.5);
+
+        const qRows = [
+          ['Attack Pts', String(ht.attPts || 0), String(at.attPts || 0)],
+          ['Serve Pts (Aces)', String(ht.srvAce || 0), String(at.srvAce || 0)],
+          ['Block Pts', String(ht.blkPts || 0), String(at.blkPts || 0)],
+          ['Opponent Errors', String(at.teamErr || 0), String(ht.teamErr || 0)],
+          ['Set Distribution (Att)',
+            String((ht.attDist?.frOH||0)+(ht.attDist?.OP||0)+(ht.attDist?.MB||0)+(ht.attDist?.brOH||0)+(ht.attDist?.Dump||0)),
+            String((at.attDist?.frOH||0)+(at.attDist?.OP||0)+(at.attDist?.MB||0)+(at.attDist?.brOH||0)+(at.attDist?.Dump||0))]
+        ];
+        const qW = 94;
+        doc.setFillColor(241, 245, 249);
+        doc.rect(mx, 30, qW, 6.2, 'F');
+        doc.setFontSize(7.2);
+        doc.setTextColor(71, 85, 105);
+        doc.text('METRIC', mx + 2, 34.3);
+        doc.setTextColor(2, 132, 199);
+        doc.text('HOME', mx + qW - 22, 34.3, { align: 'right' });
+        doc.setTextColor(225, 29, 72);
+        doc.text('AWAY', mx + qW - 2, 34.3, { align: 'right' });
+
+        qRows.forEach((row, i) => {
+          const ry = 36.2 + i * 6.5;
+          doc.setDrawColor(226, 232, 240);
+          doc.setLineWidth(0.2);
+          doc.line(mx, ry + 6.5, mx + qW, ry + 6.5);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.6);
+          doc.setTextColor(30, 41, 59);
+          doc.text(row[0], mx + 2, ry + 4.4);
+          doc.setFont('helvetica', 'bold');
+          doc.text(row[1], mx + qW - 22, ry + 4.4, { align: 'right' });
+          doc.text(row[2], mx + qW - 2, ry + 4.4, { align: 'right' });
+        });
+
+        // Side-by-side Home & Away Set Distribution vector courts
+        drawVectorSetDistCourt(doc, mx + qW + 6, 30, 41, 'HOME SET DIST', ht.attDist, ht.attDistStats);
+        drawVectorSetDistCourt(doc, mx + qW + 52, 30, 41, 'AWAY SET DIST', at.attDist, at.attDistStats);
+
+        // Team Statistics 2×3 card grid
+        let y = 84;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(71, 85, 105);
+        doc.text('TEAM STATISTICS', mx, y);
+        y += 3.5;
+
+        const orig = t.srvOrigins || { Left: 0, Mid: 0, Right: 0 };
+        const oTot = orig.Left + orig.Mid + orig.Right;
+        const st = t.srvTypes || { F:{}, JF:{}, J:{}, H:{} };
+        const dist = t.attDist || { frOH:0, OP:0, MB:0, brOH:0, Dump:0 };
+        const dTot = (dist.frOH||0)+(dist.OP||0)+(dist.MB||0)+(dist.brOH||0)+(dist.Dump||0);
+
+        const cards = [
+          { title: 'ATTACK', rows: [
+            ['Attempts', `${t.attTot || 0}`],
+            ['Kills (Pts)', `${t.attPts || 0} (${pctStr(t.attPts, t.attTot)})`],
+            ['Errors', `${t.attErr || 0}`],
+            ['In-System', `${t.attIS?.pts||0}/${t.attIS?.tot||0} (${effStr(t.attIS?.pts||0, t.attIS?.err||0, t.attIS?.tot||0)})`],
+            ['Out-of-System', `${t.attOOS?.pts||0}/${t.attOOS?.tot||0} (${effStr(t.attOOS?.pts||0, t.attOOS?.err||0, t.attOOS?.tot||0)})`]
+          ]},
+          { title: 'SERVE', rows: [
+            ['Attempts', `${t.srvTot || 0}`],
+            ['Aces / Errors', `${t.srvAce || 0} (${pctStr(t.srvAce, t.srvTot)}) / ${t.srvErr || 0}`],
+            ['Origin L/M/R', `${orig.Left}/${orig.Mid}/${orig.Right}${oTot ? ` (${pctStr(orig.Left,oTot)}/${pctStr(orig.Mid,oTot)}/${pctStr(orig.Right,oTot)})` : ''}`],
+            ['F / JF / J / H', `${st.F?.tot||0} / ${st.JF?.tot||0} / ${st.J?.tot||0} / ${st.H?.tot||0}`],
+            ['Aces (F/JF/J/H)', `${st.F?.ace||0} / ${st.JF?.ace||0} / ${st.J?.ace||0} / ${st.H?.ace||0}`]
+          ]},
+          { title: 'RECEPTION', rows: [
+            ['Total', `${t.recTot || 0}`],
+            ['+ve (Good)', `${t.recPos || 0} (${pctStr(t.recPos, t.recTot)})`],
+            ['=ve (OK)', `${t.recNeu || 0} (${pctStr(t.recNeu, t.recTot)})`],
+            ['-ve (Poor)', `${t.recNeg || 0} (${pctStr(t.recNeg, t.recTot)})`],
+            ['*-ve (Error)', `${t.recErr || 0} (${pctStr(t.recErr, t.recTot)})`]
+          ]},
+          { title: 'BLOCK', rows: [
+            ['Total Attempts', `${t.blkTot || 0}`],
+            ['Block Pts (Kill)', `${t.blkPts || 0}`],
+            ['Soft Touches', `${t.blkTouch || 0}`],
+            ['Block Errors', `${t.blkErr || 0}`]
+          ]},
+          { title: 'DIG ATTEMPTS', rows: [
+            ['Total', `${t.digTot || 0}`],
+            ['+ve (to Setter)', `${t.digPos || 0} (${pctStr(t.digPos, t.digTot)})`],
+            ['=ve (OOS)', `${t.digNeu || 0} (${pctStr(t.digNeu, t.digTot)})`],
+            ['-ve (Lost/Out)', `${t.digNeg || 0} (${pctStr(t.digNeg, t.digTot)})`]
+          ]},
+          { title: `SET DISTRIBUTION (${dTot})`, rows: [
+            ['OH / OP', `${dist.frOH||0} (${pctStr(dist.frOH||0,dTot)}) / ${dist.OP||0} (${pctStr(dist.OP||0,dTot)})`],
+            ['MB / Pipe', `${dist.MB||0} (${pctStr(dist.MB||0,dTot)}) / ${dist.brOH||0} (${pctStr(dist.brOH||0,dTot)})`],
+            ['Dump', `${dist.Dump||0} (${pctStr(dist.Dump||0,dTot)})`],
+            ['Sets IS / OOS', `${t.setIS || 0} / ${t.setOOS || 0}`]
+          ]}
+        ];
+
+        const tGap = 4, tW = (cw - tGap * 2) / 3, tH = 38;
+        cards.forEach((cd, idx) => {
+          const c = idx % 3, r = Math.floor(idx / 3);
+          const cx = mx + c * (tW + tGap), cy = y + r * (tH + tGap);
+          doc.setFillColor(255, 255, 255);
+          doc.setDrawColor(203, 213, 225);
+          doc.setLineWidth(0.25);
+          doc.roundedRect(cx, cy, tW, tH, 2, 2, 'FD');
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(7.2);
+          doc.setTextColor(accent[0], accent[1], accent[2]);
+          doc.text(cd.title, cx + 2.8, cy + 5.2);
+          doc.setDrawColor(226, 232, 240);
+          doc.line(cx + 2.8, cy + 6.8, cx + tW - 2.8, cy + 6.8);
+
+          cd.rows.forEach((rw, ri) => {
+            const ry = cy + 12.2 + ri * 5.2;
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(6.8);
+            doc.setTextColor(71, 85, 105);
+            doc.text(rw[0], cx + 2.8, ry);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(15, 23, 42);
+            doc.text(rw[1], cx + tW - 2.8, ry, { align: 'right' });
+          });
+        });
+
+        // Rotation Sideout % & Break Point % table
+        y += 2 * (tH + tGap) + 7;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(71, 85, 105);
+        doc.text('ROTATION SIDEOUT % & BREAK POINT %', mx, y);
+        y += 3;
+
+        doc.setFillColor(241, 245, 249);
+        doc.rect(mx, y, cw, 6.2, 'F');
+        const rCols = ['ROT', 'SO WON/OPP', 'SO %', 'BP WON/OPP', 'BP %', 'SERVES', 'PTS LOST', 'ACES ALLW', 'KILLS ALLW'];
+        const rX = [mx + 2, mx + 24, mx + 46, mx + 68, mx + 92, mx + 114, mx + 136, mx + 158, mx + cw - 2];
+        doc.setFontSize(6.3);
+        doc.setTextColor(71, 85, 105);
+        rCols.forEach((col, ci) => doc.text(col, rX[ci], y + 4.3, { align: ci === 0 ? 'left' : 'right' }));
+
+        ROTATION_SEQUENCE.forEach((rotId, ri) => {
+          const ry = y + 6.2 + ri * 6.4;
+          const rObj = rs[rotId] || {};
+          doc.setDrawColor(226, 232, 240);
+          doc.setLineWidth(0.2);
+          doc.line(mx, ry + 6.4, mx + cw, ry + 6.4);
+          const vals = [
+            rotId,
+            `${rObj.soWon || 0}/${rObj.soTot || 0}`,
+            pctStr(rObj.soWon || 0, rObj.soTot || 0),
+            `${rObj.bpWon || 0}/${rObj.bpTot || 0}`,
+            pctStr(rObj.bpWon || 0, rObj.bpTot || 0),
+            `${rObj.srvTot || 0}`,
+            `${rObj.ptsLost || 0}`,
+            `${rObj.acesAllw || 0}`,
+            `${rObj.killsAllw || 0}`
+          ];
+          doc.setFontSize(7.2);
+          vals.forEach((v, ci) => {
+            doc.setFont('helvetica', (ci === 0 || ci === 2 || ci === 4) ? 'bold' : 'normal');
+            doc.setTextColor(15, 23, 42);
+            doc.text(v, rX[ci], ry + 4.3, { align: ci === 0 ? 'left' : 'right' });
+          });
+        });
+
+        // ---------- PAGE 2: 16-Grid Maps & Set Distribution ----------
+        doc.addPage();
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.setTextColor(15, 23, 42);
+        doc.text('COURT MAPS (16-GRID) & SET DISTRIBUTION', mx, 14);
+        doc.setDrawColor(accent[0], accent[1], accent[2]);
+        doc.setLineWidth(0.6);
+        doc.line(mx, 16.5, pageW - mx, 16.5);
+
+        const gSize = 44, gGap = (cw - gSize * 4) / 3;
+        drawVector16Grid(doc, mx, 22, gSize, 'ATTACK LANDING', t.attSq || {}, 'attack', false, 'sky');
+        drawVector16Grid(doc, mx + (gSize + gGap), 22, gSize, 'SERVE LANDING', t.srvSq || {}, 'serve', false, 'sky');
+        drawVector16Grid(doc, mx + 2 * (gSize + gGap), 22, gSize, 'UNRECEIVED SERVES', srvMissedMap, 'serve', true, 'rose');
+        drawVector16Grid(doc, mx + 3 * (gSize + gGap), 22, gSize, 'UNRECEIVED ATTACKS', attMissedMap, 'attack', true, 'amber');
+
+        const dSize = 54, dGap = (cw - dSize * 3) / 2;
+        drawVectorSetDistCourt(doc, mx, 84, dSize, 'SET DIST · ALL', dist, t.attDistStats);
+        drawVectorSetDistCourt(doc, mx + (dSize + dGap), 84, dSize, 'SET DIST · IN-SYSTEM', t.attDistIS || {}, t.attDistStatsIS);
+        drawVectorSetDistCourt(doc, mx + 2 * (dSize + dGap), 84, dSize, 'SET DIST · OOS', t.attDistOOS || {}, t.attDistStatsOOS);
+
+        // ---------- PAGE 3+: Individual Player Box Score + Player Cards ----------
+        doc.addPage();
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.setTextColor(15, 23, 42);
+        doc.text('INDIVIDUAL PLAYER BOX SCORE', mx, 14);
+        doc.setDrawColor(accent[0], accent[1], accent[2]);
+        doc.setLineWidth(0.6);
+        doc.line(mx, 16.5, pageW - mx, 16.5);
+
+        const bCols = ['PLAYER', 'POS', 'RAL', 'ATT', 'K', 'E', 'K%', 'ACE', 'SRV', 'SE', 'REC', 'R+%', 'BLK', 'DIG', 'SET'];
+        const bX = [mx + 1.5, mx + 34, mx + 46, mx + 57, mx + 67, mx + 76, mx + 88, mx + 100, mx + 111, mx + 121, mx + 132, mx + 145, mx + 160, mx + 174, mx + cw - 1.5];
+        let by = 20;
+        doc.setFillColor(241, 245, 249);
+        doc.rect(mx, by, cw, 6, 'F');
+        doc.setFontSize(6.2);
+        doc.setTextColor(71, 85, 105);
+        bCols.forEach((c, ci) => doc.text(c, bX[ci], by + 4.1, { align: ci === 0 ? 'left' : 'right' }));
+        by += 6;
+
+        roster.forEach((p, pi) => {
+          const s = ss.indv?.[p.id] || makeEmptyIndvStats();
+          if (by > 276) { doc.addPage(); by = 16; }
+          doc.setDrawColor(226, 232, 240);
+          doc.setLineWidth(0.18);
+          doc.line(mx, by + 5.6, mx + cw, by + 5.6);
+          const vals = [
+            `#${p.number} ${p.name || ''}`.slice(0, 18),
+            p.pos || '',
+            String(s.rallies || 0),
+            String(s.attTot || 0),
+            String(s.attPts || 0),
+            String(s.attErr || 0),
+            pctStr(s.attPts || 0, s.attTot || 0),
+            String(s.srvAce || 0),
+            String(s.srvTot || 0),
+            String(s.srvErr || 0),
+            String(s.recTot || 0),
+            pctStr(s.recPos || 0, s.recTot || 0),
+            `${s.blkPts || 0}/${s.blkTouch || 0}/${s.blkErr || 0}`,
+            String(s.digTot || 0),
+            String((s.setIS || 0) + (s.setOOS || 0))
+          ];
+          doc.setFontSize(6.4);
+          vals.forEach((v, ci) => {
+            doc.setFont('helvetica', ci === 0 ? 'bold' : 'normal');
+            doc.setTextColor(15, 23, 42);
+            doc.text(v, bX[ci], by + 3.9, { align: ci === 0 ? 'left' : 'right' });
+          });
+          by += 5.6;
+        });
+
+        // Player profiles with vector Attack & Serve 16-Grids (never splits mid-card)
+        by += 9;
+        const activePlayers = roster.filter(p => {
+          const s = ss.indv?.[p.id];
+          return s && ((s.rallies||0) + (s.attTot||0) + (s.srvTot||0) + (s.recTot||0) + (s.digTot||0) > 0);
+        });
+        if (activePlayers.length) {
+          if (by + 58 > 286) { doc.addPage(); by = 14; }
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(9);
+          doc.setTextColor(71, 85, 105);
+          doc.text('INDIVIDUAL PLAYER PROFILES & LANDING MAPS', mx, by);
+          by += 4;
+
+          const pCardH = 50;
+          activePlayers.forEach(p => {
+            const s = ss.indv?.[p.id] || makeEmptyIndvStats();
+            if (by + pCardH > 286) { doc.addPage(); by = 14; }
+            doc.setFillColor(255, 255, 255);
+            doc.setDrawColor(203, 213, 225);
+            doc.setLineWidth(0.25);
+            doc.roundedRect(mx, by, cw, pCardH, 2, 2, 'FD');
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(9.5);
+            doc.setTextColor(15, 23, 42);
+            doc.text(`#${p.number} ${p.name || ''}  (${p.pos || ''})`, mx + 4, by + 6.5);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.2);
+            doc.setTextColor(100, 116, 139);
+            doc.text(`${s.rallies || 0} rallies played`, mx + cw - 4, by + 6.5, { align: 'right' });
+
+            doc.setDrawColor(226, 232, 240);
+            doc.line(mx + 4, by + 8.5, mx + cw - 4, by + 8.5);
+
+            const statsRows = [
+              ['Attack', `${s.attPts||0}/${s.attTot||0} (${pctStr(s.attPts||0,s.attTot||0)}) · E:${s.attErr||0}`],
+              ['IS / OOS', `${effStr(s.attIS?.pts||0,s.attIS?.err||0,s.attIS?.tot||0)} / ${effStr(s.attOOS?.pts||0,s.attOOS?.err||0,s.attOOS?.tot||0)}`],
+              ['Serve', `${s.srvAce||0}/${s.srvTot||0} (${pctStr(s.srvAce||0,s.srvTot||0)}) · E:${s.srvErr||0}`],
+              ['Reception', `+${s.recPos||0} =${s.recNeu||0} -${s.recNeg||0} *${s.recErr||0} (${s.recTot||0})`],
+              ['Block P/T/E', `${s.blkPts||0} / ${s.blkTouch||0} / ${s.blkErr||0}`],
+              ['Dig +/=/−', `${s.digPos||0} / ${s.digNeu||0} / ${s.digNeg||0} (${s.digTot||0})`],
+              ['Sets IS/OOS', `${s.setIS||0} / ${s.setOOS||0}`]
+            ];
+            statsRows.forEach((rw, ri) => {
+              const ry = by + 13.8 + ri * 4.9;
+              doc.setFont('helvetica', 'normal');
+              doc.setFontSize(6.8);
+              doc.setTextColor(71, 85, 105);
+              doc.text(rw[0], mx + 4, ry);
+              doc.setFont('helvetica', 'bold');
+              doc.setTextColor(15, 23, 42);
+              doc.text(rw[1], mx + 82, ry, { align: 'right' });
+            });
+
+            drawVector16Grid(doc, mx + 98, by + 12.2, 30, 'ATTACK', s.attSq || {}, 'attack', false, 'sky');
+            drawVector16Grid(doc, mx + 144, by + 12.2, 30, 'SERVE', s.srvSq || {}, 'serve', false, 'sky');
+
+            by += pCardH + 3.5;
+          });
+        }
+
+        deliverJsPdfBlob(doc, safeName, notifyFn);
+      }
+
       async function downloadMatchReportPdf({ rec, side, fs, setFilterLabel, notify }) {
-        const safeName = `${(rec.name || 'match').replace(/[^a-zA-Z0-9_-]+/g, '_')}_${side}_${setFilterLabel.replace(/[^a-zA-Z0-9]+/g, '_')}`;
-        const fullHtml = buildComprehensivePdfHtml({ rec, side, fs, setFilterLabel });
-        await saveHtmlAsPdfUniversal({ fullHtml, safeName, notify });
+        await exportMatchReportVectorPdf({ rec, side, fs, setFilterLabel, notify });
       }
 
       // --- PDF Match Report Export (direct device download, never navigates away) ---
@@ -13126,11 +13909,7 @@
 
       async function exportActiveRotationsPdf() {
         const formId = state.activeFormationId || 'default_51';
-        const fsObj = state.formationSets?.[formId];
-        if (!fsObj) { showToast('No formation set selected'); return; }
-        const safeName = `${(fsObj.name || 'rotations').replace(/[^a-zA-Z0-9_-]+/g, '_')}_S1_S6`;
-        const fullHtml = buildRotationsExportHtml(formId);
-        await saveHtmlAsPdfUniversal({ fullHtml, safeName });
+        await exportRotationsVectorPdf(formId);
       }
 
       document.getElementById('exportRotationsBtn')?.addEventListener('click', exportActiveRotationsPdf);
