@@ -12084,16 +12084,39 @@
         sheet.innerHTML = `<style>${styleText}</style>${doc.body.innerHTML}`;
         overlay.appendChild(sheet);
 
-        // Primary action: TRUE VECTOR PDF via browser Print -> Save as PDF (razor sharp on ALL devices, 100% offline!)
+        // Primary action: TRUE VECTOR PDF via browser Print -> Save as PDF (works in regular Safari/Chrome tabs)
         const printBtn = document.createElement('button');
         printBtn.type = 'button';
-        printBtn.textContent = isIOS ? 'Save Vector PDF (Print)' : 'Print / Save PDF';
+        printBtn.textContent = 'Print / Save PDF';
         printBtn.style.cssText = `${btnBase}background:#0284c7;color:#fff;`;
         printBtn.addEventListener('click', () => {
           printHtmlViaIframe(cleanHtml);
-          if (isIOS) notifyFn('In Print preview, pinch out or tap Share → Save to Files');
+          notifyFn('No Print dialog? Tap Open Tab or Download HTML → Share → PDF');
         });
         bar.appendChild(printBtn);
+
+        // Escape hatch for iPad Home Screen PWAs / embedded sandboxed previews where window.print() is blocked
+        const tabBtn = document.createElement('button');
+        tabBtn.type = 'button';
+        tabBtn.textContent = 'Open Tab';
+        tabBtn.style.cssText = `${btnBase}background:#7c3aed;color:#fff;`;
+        tabBtn.addEventListener('click', () => {
+          const printReadyHtml = cleanHtml.replace(
+            '</body>',
+            `<div style="position:fixed;top:10px;right:10px;z-index:9999;display:flex;gap:6px;" class="no-print"><button onclick="window.print()" style="background:#0284c7;color:#fff;border:0;border-radius:999px;padding:8px 14px;font:700 12px Inter,sans-serif;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.25);">Print / Save PDF</button></div><style>@media print{.no-print{display:none!important;}}</style></body>`
+          );
+          const blob = new Blob([printReadyHtml], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const win = window.open(url, '_blank');
+          if (!win) {
+            triggerBlobDownload(blob, `${safeName}.html`);
+            notifyFn('Popup blocked — downloaded HTML (open in Safari → Print/PDF)');
+          } else {
+            notifyFn('Opened printable report in new tab');
+          }
+          setTimeout(() => URL.revokeObjectURL(url), 15000);
+        });
+        bar.appendChild(tabBtn);
 
         // Secondary: Self-contained HTML file (AirDrop / email / open anywhere)
         const htmlBtn = document.createElement('button');
