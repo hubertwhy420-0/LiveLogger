@@ -14,6 +14,9 @@
 
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -1261,6 +1264,13 @@
         </button>
       </div>
 
+      <!-- Home-only top-right Backup button -->
+      <button type="button" id="homeBackupBtn" class="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/90 hover:border-emerald-400/50 text-slate-200 hover:text-white text-xs font-bold transition shadow-sm cursor-pointer" title="Cloud Backup &amp; Restore">
+        <span id="homeCloudDot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+        <i data-lucide="cloud-upload" class="w-3.5 h-3.5 text-emerald-400"></i>
+        <span>Backup</span>
+      </button>
+
       <!-- Right Actions (hidden on Home, shown inside sub-pages) -->
       <div id="headerRightActions" class="hidden items-center gap-1.5 sm:gap-2">
         <button id="deleteSetBtn" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white border border-slate-700 transition hidden" title="Delete saved set">
@@ -2422,6 +2432,112 @@
 
   <!-- Compact bench picker popover for 2x Swap slots -->
   <div id="mlDoubleSubPicker" class="fixed z-[96] hidden bg-slate-900/98 border border-cyan-400/50 rounded-2xl shadow-2xl p-2 flex flex-col gap-1 min-w-[132px] max-h-[240px] overflow-y-auto no-scrollbar"></div>
+
+
+  <!-- Home Backup & Restore Modal -->
+  <div id="backupMenuModal" class="fixed inset-0 z-[94] hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-4">
+    <div class="w-full max-w-[380px] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-4 sm:p-5 flex flex-col gap-3.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center shrink-0">
+            <i data-lucide="cloud-upload" class="w-4 h-4 text-emerald-400"></i>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-sm font-extrabold text-white leading-tight">Cloud &amp; Backup</h2>
+            <p class="text-[11px] text-slate-400 leading-tight">Save online to your account or export .json</p>
+          </div>
+        </div>
+        <button type="button" id="backupModalCloseBtn" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-sm font-bold transition">×</button>
+      </div>
+
+      <!-- Firebase Cloud Account -->
+      <div id="fbCloudCard" class="rounded-xl bg-slate-950/85 border border-slate-800 p-3 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <span id="fbStatusDot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+            <span id="fbStatusLabel" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-300">Cloud Account</span>
+          </div>
+          <button type="button" id="fbSignOutBtn" class="hidden px-2 py-0.5 rounded-md bg-slate-800 hover:bg-rose-500/25 border border-slate-700 hover:border-rose-400/40 text-slate-300 hover:text-rose-200 text-[10px] font-bold transition cursor-pointer">Sign Out</button>
+        </div>
+
+        <!-- Signed Out View -->
+        <div id="fbSignedOutView" class="flex flex-col gap-2">
+          <input type="email" id="fbEmailInput" placeholder="Email address" autocomplete="email" class="w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-sky-400" />
+          <input type="password" id="fbPasswordInput" placeholder="Password (6+ chars)" autocomplete="current-password" class="w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-sky-400" />
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" id="fbSignInBtn" class="py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-extrabold transition cursor-pointer">Sign In</button>
+            <button type="button" id="fbSignUpBtn" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-bold transition cursor-pointer">Create Account</button>
+          </div>
+          <button type="button" id="fbGoogleBtn" class="w-full py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold transition cursor-pointer">Continue with Google</button>
+          <div id="fbAuthErr" class="hidden text-[10px] text-rose-300 font-semibold leading-snug"></div>
+        </div>
+
+        <!-- Signed In View -->
+        <div id="fbSignedInView" class="hidden flex-col gap-2">
+          <div class="flex items-center justify-between gap-2 text-[11px]">
+            <span id="fbUserEmail" class="font-bold text-white truncate"></span>
+            <span id="fbLastSync" class="text-[10px] text-slate-400 shrink-0 tabular-nums">Not synced yet</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" id="fbPushSelectedBtn" class="py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold transition cursor-pointer">Save Selected</button>
+            <button type="button" id="fbPushAllBtn" class="py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-extrabold transition cursor-pointer">Save All to Cloud</button>
+          </div>
+          <button type="button" id="fbPullBtn" class="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-[11px] font-bold transition cursor-pointer">Restore from Cloud</button>
+        </div>
+      </div>
+
+      <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 -mb-1.5">Select Categories</div>
+      <div id="backupItemList" class="flex flex-col gap-2">
+        <button type="button" data-bk-key="matches" class="bk-item-btn w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-slate-950/80 border border-emerald-400/50 text-left transition cursor-pointer">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="bk-check w-5 h-5 rounded-md bg-emerald-500 text-slate-950 flex items-center justify-center text-[11px] font-black shrink-0">✓</span>
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold text-white">Matches &amp; Records</div>
+              <div id="bkCountMatches" class="text-[10px] text-slate-400 tabular-nums">0 matches</div>
+            </div>
+          </div>
+          <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+        </button>
+
+        <button type="button" data-bk-key="rotations" class="bk-item-btn w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-slate-950/80 border border-emerald-400/50 text-left transition cursor-pointer">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="bk-check w-5 h-5 rounded-md bg-emerald-500 text-slate-950 flex items-center justify-center text-[11px] font-black shrink-0">✓</span>
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold text-white">Rotations &amp; Variations</div>
+              <div id="bkCountRotations" class="text-[10px] text-slate-400 tabular-nums">0 formation sets</div>
+            </div>
+          </div>
+          <i data-lucide="refresh-cw" class="w-4 h-4 text-orange-400 shrink-0"></i>
+        </button>
+
+        <button type="button" data-bk-key="rosters" class="bk-item-btn w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-slate-950/80 border border-emerald-400/50 text-left transition cursor-pointer">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="bk-check w-5 h-5 rounded-md bg-emerald-500 text-slate-950 flex items-center justify-center text-[11px] font-black shrink-0">✓</span>
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold text-white">Rosters</div>
+              <div id="bkCountRosters" class="text-[10px] text-slate-400 tabular-nums">0 rosters</div>
+            </div>
+          </div>
+          <i data-lucide="users" class="w-4 h-4 text-indigo-400 shrink-0"></i>
+        </button>
+      </div>
+
+      <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 -mb-1.5">Offline File (.json)</div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="backupSelectedBtn" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 text-xs font-bold transition cursor-pointer">Export Selected</button>
+        <button type="button" id="backupAllBtn" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-xs font-bold transition cursor-pointer">Export All</button>
+      </div>
+
+      <div class="pt-2 border-t border-slate-800/90 flex items-center justify-between gap-2">
+        <span class="text-[10px] text-slate-400">Have a saved backup file?</span>
+        <button type="button" id="backupRestoreBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-white text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer">
+          <i data-lucide="folder-up" class="w-3.5 h-3.5 text-sky-400"></i>
+          <span>Restore</span>
+        </button>
+        <input type="file" id="backupRestoreInput" accept=".json,application/json" class="hidden" />
+      </div>
+    </div>
+  </div>
 
   <!-- Substate Variation Name Modal -->
   <div id="substateNameModal" class="fixed inset-0 z-[92] hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
@@ -5253,6 +5369,11 @@
         if (homeSaveBtn) {
           homeSaveBtn.classList.toggle('hidden', !isHome);
           homeSaveBtn.classList.toggle('flex', isHome);
+        }
+        const homeBackupBtn = document.getElementById('homeBackupBtn');
+        if (homeBackupBtn) {
+          homeBackupBtn.classList.toggle('hidden', !isHome);
+          homeBackupBtn.classList.toggle('flex', isHome);
         }
         if (hRight) {
           hRight.classList.toggle('hidden', isHome);
@@ -14077,6 +14198,494 @@
       document.getElementById('exportRotationsBtn')?.addEventListener('click', exportActiveRotationsPdf);
 
 
+
+      // =====================================================================
+      // HOME BACKUP & RESTORE MODAL (.json export / iPad Share Sheet / restore)
+      // =====================================================================
+      const bkSelection = { matches: true, rotations: true, rosters: true };
+
+      function countAllSubstatesInSets(setsObj) {
+        let total = 0;
+        Object.values(setsObj || {}).forEach(fs => {
+          Object.values(fs?.substates || {}).forEach(arr => {
+            if (Array.isArray(arr)) total += arr.length;
+          });
+        });
+        return total;
+      }
+
+      function refreshBackupModalUI() {
+        const recs = loadRecords();
+        const stacks = (typeof loadStacks === 'function') ? loadStacks() : (Array.isArray(state.stacks) ? state.stacks : []);
+        const formSets = state.formationSets || {};
+        const formCount = Object.keys(formSets).length;
+        const varCount = countAllSubstatesInSets(formSets);
+        const rosterCount = Object.keys(state.savedRosters || {}).length;
+
+        const mEl = document.getElementById('bkCountMatches');
+        const rotEl = document.getElementById('bkCountRotations');
+        const rosEl = document.getElementById('bkCountRosters');
+        if (mEl) mEl.textContent = `${recs.length} match${recs.length === 1 ? '' : 'es'}${stacks.length ? ` · ${stacks.length} folder${stacks.length === 1 ? '' : 's'}` : ''}`;
+        if (rotEl) rotEl.textContent = `${formCount} set${formCount === 1 ? '' : 's'}${varCount ? ` · ${varCount} variation${varCount === 1 ? '' : 's'}` : ''}`;
+        if (rosEl) rosEl.textContent = `${rosterCount} roster${rosterCount === 1 ? '' : 's'}`;
+
+        document.querySelectorAll('#backupItemList .bk-item-btn').forEach(btn => {
+          const key = btn.dataset.bkKey;
+          const on = !!bkSelection[key];
+          btn.className = `bk-item-btn w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-slate-950/80 border text-left transition cursor-pointer ${
+            on ? 'border-emerald-400/55 ring-1 ring-emerald-400/20' : 'border-slate-800 opacity-65 hover:opacity-100'
+          }`;
+          const chk = btn.querySelector('.bk-check');
+          if (chk) {
+            chk.className = `bk-check w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-black shrink-0 ${
+              on ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-transparent border border-slate-600'
+            }`;
+          }
+        });
+        const selBtn = document.getElementById('backupSelectedBtn');
+        const anyOn = bkSelection.matches || bkSelection.rotations || bkSelection.rosters;
+        if (selBtn) {
+          selBtn.disabled = !anyOn;
+          selBtn.classList.toggle('opacity-40', !anyOn);
+        }
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function buildBackupPayload(keys) {
+        const payload = {
+          app: 'LIVELOGGER',
+          schema: 1,
+          exportedAt: new Date().toISOString(),
+          included: keys.slice()
+        };
+        if (keys.includes('matches')) {
+          payload.records = loadRecords();
+          payload.stacks = (typeof loadStacks === 'function') ? loadStacks() : [];
+        }
+        if (keys.includes('rotations')) {
+          syncActiveFormation();
+          payload.formationSets = JSON.parse(JSON.stringify(state.formationSets || {}));
+          payload.activeFormationId = state.activeFormationId || null;
+          payload.formations = JSON.parse(JSON.stringify(state.formations || {}));
+          payload.blockers = JSON.parse(JSON.stringify(state.blockers || {}));
+        }
+        if (keys.includes('rosters')) {
+          payload.savedRosters = JSON.parse(JSON.stringify(state.savedRosters || {}));
+          payload.activeRosterId = state.activeRosterId || null;
+          payload.roster = JSON.parse(JSON.stringify(state.roster || {}));
+        }
+        return payload;
+      }
+
+      function deliverBackupJson(payload, keys) {
+        const d = new Date();
+        const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const tag = keys.length === 3 ? 'all' : keys.join('_');
+        const filename = `livelogger_backup_${tag}_${stamp}.json`;
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const isMobile = isIOSOrTouchMac() || /Android/i.test(navigator.userAgent || '');
+
+        if (!isMobile) {
+          triggerBlobDownload(blob, filename);
+          showToast(`Saved ${filename}`);
+          return;
+        }
+
+        document.getElementById('llPdfShareModal')?.remove();
+        const modal = document.createElement('div');
+        modal.id = 'llPdfShareModal';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:20100;background:rgba(2,6,23,0.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;';
+
+        const card = document.createElement('div');
+        card.style.cssText = 'background:#0f172a;border:1px solid #334155;border-radius:18px;padding:18px 20px;max-width:340px;width:100%;color:#f8fafc;font-family:Inter,system-ui,sans-serif;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.6);display:flex;flex-direction:column;gap:10px;';
+
+        const title = document.createElement('div');
+        title.textContent = 'Backup Ready';
+        title.style.cssText = 'font-size:15px;font-weight:900;';
+        card.appendChild(title);
+
+        const sub = document.createElement('div');
+        sub.textContent = filename;
+        sub.style.cssText = 'font-size:11px;color:#94a3b8;word-break:break-all;';
+        card.appendChild(sub);
+
+        const btnRow = document.createElement('div');
+        btnRow.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-top:4px;';
+
+        let fileObj = null;
+        let canShare = false;
+        try {
+          fileObj = new File([blob], filename, { type: 'application/json' });
+          canShare = !!(navigator.canShare && navigator.canShare({ files: [fileObj] }));
+        } catch {}
+
+        if (canShare && fileObj) {
+          const shareBtn = document.createElement('button');
+          shareBtn.type = 'button';
+          shareBtn.textContent = 'Share / Save to Files';
+          shareBtn.style.cssText = 'padding:10px 14px;border-radius:12px;border:none;background:#059669;color:#fff;font-size:13px;font-weight:800;cursor:pointer;';
+          shareBtn.addEventListener('click', () => {
+            navigator.share({ files: [fileObj], title: filename }).then(() => modal.remove()).catch(() => {});
+          });
+          btnRow.appendChild(shareBtn);
+        }
+
+        const dlBtn = document.createElement('button');
+        dlBtn.type = 'button';
+        dlBtn.textContent = 'Download Backup';
+        dlBtn.style.cssText = 'padding:9px 14px;border-radius:12px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-size:12px;font-weight:700;cursor:pointer;';
+        dlBtn.addEventListener('click', () => { triggerBlobDownload(blob, filename); modal.remove(); showToast(`Saved ${filename}`); });
+        btnRow.appendChild(dlBtn);
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.textContent = 'Close';
+        closeBtn.style.cssText = 'padding:7px 14px;border-radius:10px;border:none;background:transparent;color:#94a3b8;font-size:12px;font-weight:600;cursor:pointer;';
+        closeBtn.addEventListener('click', () => modal.remove());
+        btnRow.appendChild(closeBtn);
+
+        card.appendChild(btnRow);
+        modal.appendChild(card);
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+        document.body.appendChild(modal);
+      }
+
+      function closeBackupModal() {
+        const m = document.getElementById('backupMenuModal');
+        if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+      }
+
+      document.getElementById('homeBackupBtn')?.addEventListener('click', () => {
+        refreshBackupModalUI();
+        const m = document.getElementById('backupMenuModal');
+        if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+      });
+      document.getElementById('backupModalCloseBtn')?.addEventListener('click', closeBackupModal);
+      document.getElementById('backupMenuModal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'backupMenuModal') closeBackupModal();
+      });
+      document.querySelectorAll('#backupItemList .bk-item-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.bkKey;
+          bkSelection[key] = !bkSelection[key];
+          refreshBackupModalUI();
+        });
+      });
+      document.getElementById('backupSelectedBtn')?.addEventListener('click', () => {
+        const keys = ['matches', 'rotations', 'rosters'].filter(k => bkSelection[k]);
+        if (!keys.length) { showToast('Select at least one item to backup'); return; }
+        const payload = buildBackupPayload(keys);
+        closeBackupModal();
+        deliverBackupJson(payload, keys);
+      });
+      document.getElementById('backupAllBtn')?.addEventListener('click', () => {
+        const keys = ['matches', 'rotations', 'rosters'];
+        const payload = buildBackupPayload(keys);
+        closeBackupModal();
+        deliverBackupJson(payload, keys);
+      });
+
+      document.getElementById('backupRestoreBtn')?.addEventListener('click', () => {
+        const inp = document.getElementById('backupRestoreInput');
+        if (inp) { inp.value = ''; inp.click(); }
+      });
+      document.getElementById('backupRestoreInput')?.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(String(reader.result || '{}'));
+            const restored = [];
+            if (Array.isArray(data.records)) {
+              saveRecords(data.records);
+              restored.push(`${data.records.length} match${data.records.length === 1 ? '' : 'es'}`);
+            }
+            if (Array.isArray(data.stacks) && typeof saveStacks === 'function') {
+              try { localStorage.setItem('livelogger_stacks_v1', JSON.stringify(data.stacks)); } catch {}
+            }
+            if (data.formationSets && typeof data.formationSets === 'object') {
+              state.formationSets = data.formationSets;
+              if (data.activeFormationId && state.formationSets[data.activeFormationId]) {
+                state.activeFormationId = data.activeFormationId;
+              }
+              if (data.formations) state.formations = data.formations;
+              if (data.blockers) state.blockers = data.blockers;
+              if (typeof editorSavedSnapshots === 'object') {
+                Object.keys(editorSavedSnapshots).forEach(k => delete editorSavedSnapshots[k]);
+              }
+              restored.push(`${Object.keys(data.formationSets).length} rotation set(s)`);
+            }
+            if (data.savedRosters && typeof data.savedRosters === 'object') {
+              state.savedRosters = data.savedRosters;
+              if (data.activeRosterId && state.savedRosters[data.activeRosterId]) {
+                state.activeRosterId = data.activeRosterId;
+              }
+              if (data.roster) state.roster = data.roster;
+              restored.push(`${Object.keys(data.savedRosters).length} roster(s)`);
+            }
+            if (!restored.length) {
+              showToast('No LIVELOGGER data found in file');
+              return;
+            }
+            savePersistent();
+            refreshBackupModalUI();
+            if (typeof renderFormationList === 'function') renderFormationList();
+            if (typeof renderRosterList === 'function') renderRosterList();
+            if (typeof renderRecords === 'function') renderRecords();
+            showToast(`Restored: ${restored.join(', ')}`);
+          } catch {
+            showToast('Invalid backup JSON file');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+
+      // =====================================================================
+      // FIREBASE AUTH + CLOUD FIRESTORE BACKUP (per-user users/{uid}/backups/*)
+      // =====================================================================
+      const FB_CONFIG = {
+        apiKey: "AIzaSyDihngPUcgt_aQNT-0T3rd8o0w4-FxUsxs",
+        authDomain: "livelogger-95bce.firebaseapp.com",
+        projectId: "livelogger-95bce",
+        storageBucket: "livelogger-95bce.firebasestorage.app",
+        messagingSenderId: "794865555830",
+        appId: "1:794865555830:web:2ba52d23d82bbaa3bd4257",
+        measurementId: "G-S0139G8ZP2"
+      };
+      const FB_LAST_SYNC_KEY = 'livelogger_fb_last_sync_v1';
+      let fbAuth = null, fbDb = null, fbUser = null;
+
+      function setFbAuthErr(msg) {
+        const el = document.getElementById('fbAuthErr');
+        if (!el) return;
+        if (!msg) { el.classList.add('hidden'); el.textContent = ''; return; }
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      }
+
+      function updateFbUI() {
+        const dotHome = document.getElementById('homeCloudDot');
+        const dotModal = document.getElementById('fbStatusDot');
+        const lbl = document.getElementById('fbStatusLabel');
+        const outView = document.getElementById('fbSignedOutView');
+        const inView = document.getElementById('fbSignedInView');
+        const signOutBtn = document.getElementById('fbSignOutBtn');
+        const emailEl = document.getElementById('fbUserEmail');
+        const lastEl = document.getElementById('fbLastSync');
+
+        const signedIn = !!fbUser;
+        if (dotHome) dotHome.className = `w-2 h-2 rounded-full shrink-0 ${signedIn ? 'bg-emerald-400' : 'bg-slate-500'}`;
+        if (dotModal) dotModal.className = `w-2 h-2 rounded-full shrink-0 ${signedIn ? 'bg-emerald-400' : 'bg-slate-500'}`;
+        if (lbl) lbl.textContent = signedIn ? 'Cloud Connected' : (fbAuth ? 'Cloud Account' : 'Cloud Offline');
+        if (outView) outView.classList.toggle('hidden', signedIn);
+        if (inView) { inView.classList.toggle('hidden', !signedIn); inView.classList.toggle('flex', signedIn); }
+        if (signOutBtn) signOutBtn.classList.toggle('hidden', !signedIn);
+        if (emailEl && signedIn) emailEl.textContent = fbUser.email || fbUser.displayName || 'Signed in';
+        if (lastEl) {
+          const ts = localStorage.getItem(FB_LAST_SYNC_KEY);
+          if (ts) {
+            const d = new Date(ts);
+            lastEl.textContent = isNaN(d) ? 'Synced' : `Synced ${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+          } else {
+            lastEl.textContent = 'Not synced yet';
+          }
+        }
+      }
+
+      function initFirebaseCloud() {
+        try {
+          if (!window.firebase || !firebase.initializeApp) { updateFbUI(); return; }
+          if (!firebase.apps || !firebase.apps.length) firebase.initializeApp(FB_CONFIG);
+          fbAuth = firebase.auth();
+          fbDb = firebase.firestore();
+          fbAuth.onAuthStateChanged((user) => {
+            fbUser = user || null;
+            setFbAuthErr('');
+            updateFbUI();
+          });
+        } catch (err) {
+          console.warn('Firebase init skipped:', err);
+          updateFbUI();
+        }
+      }
+
+      function friendlyFbError(err) {
+        const c = err?.code || '';
+        if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found') return 'Wrong email or password.';
+        if (c === 'auth/email-already-in-use') return 'An account with this email already exists. Try Sign In.';
+        if (c === 'auth/weak-password') return 'Password must be at least 6 characters.';
+        if (c === 'auth/invalid-email') return 'Please enter a valid email address.';
+        if (c === 'auth/operation-not-allowed') return 'This sign-in method is not enabled in Firebase Authentication yet.';
+        if (c === 'auth/popup-blocked') return 'Sign-in popup was blocked. Allow popups or use Email/Password.';
+        if (c === 'auth/popup-closed-by-user') return 'Sign-in cancelled.';
+        if (c === 'permission-denied') return 'Firestore denied access — check your published Security Rules.';
+        return err?.message || 'Cloud request failed.';
+      }
+
+      async function fbPushCategories(keys) {
+        if (!fbDb || !fbUser) { showToast('Sign in to Cloud first'); return; }
+        if (!keys.length) { showToast('Select at least one category'); return; }
+        const nowIso = new Date().toISOString();
+        const col = fbDb.collection('users').doc(fbUser.uid).collection('backups');
+        const saved = [];
+        try {
+          showToast('Saving to cloud…');
+          for (const key of keys) {
+            let docObj = null;
+            if (key === 'matches') {
+              const recs = loadRecords();
+              const stacks = (typeof loadStacks === 'function') ? loadStacks() : [];
+              docObj = { updatedAt: nowIso, recordsJson: JSON.stringify(recs), stacksJson: JSON.stringify(stacks), count: recs.length };
+            } else if (key === 'rotations') {
+              syncActiveFormation();
+              docObj = {
+                updatedAt: nowIso,
+                formationSetsJson: JSON.stringify(state.formationSets || {}),
+                activeFormationId: state.activeFormationId || null,
+                formationsJson: JSON.stringify(state.formations || {}),
+                blockersJson: JSON.stringify(state.blockers || {}),
+                setCount: Object.keys(state.formationSets || {}).length
+              };
+            } else if (key === 'rosters') {
+              docObj = {
+                updatedAt: nowIso,
+                savedRostersJson: JSON.stringify(state.savedRosters || {}),
+                activeRosterId: state.activeRosterId || null,
+                rosterJson: JSON.stringify(state.roster || {}),
+                rosterCount: Object.keys(state.savedRosters || {}).length
+              };
+            }
+            if (!docObj) continue;
+            const approxBytes = JSON.stringify(docObj).length;
+            if (approxBytes > 980000) {
+              showToast(`${key} exceeds 1MB cloud limit — use Export .json instead`);
+              continue;
+            }
+            await col.doc(key).set(docObj);
+            saved.push(key);
+          }
+          if (saved.length) {
+            try { localStorage.setItem(FB_LAST_SYNC_KEY, nowIso); } catch {}
+            updateFbUI();
+            showToast(`Saved to cloud: ${saved.join(', ')}`);
+          }
+        } catch (err) {
+          console.error('Firebase push error:', err);
+          showToast(friendlyFbError(err));
+        }
+      }
+
+      async function fbPullFromCloud() {
+        if (!fbDb || !fbUser) { showToast('Sign in to Cloud first'); return; }
+        try {
+          showToast('Restoring from cloud…');
+          const snap = await fbDb.collection('users').doc(fbUser.uid).collection('backups').get();
+          if (snap.empty) { showToast('No cloud backup found for this account yet'); return; }
+          const restored = [];
+          snap.forEach(doc => {
+            const d = doc.data() || {};
+            if (doc.id === 'matches') {
+              if (d.recordsJson) {
+                const recs = JSON.parse(d.recordsJson);
+                if (Array.isArray(recs)) { saveRecords(recs); restored.push(`${recs.length} match${recs.length === 1 ? '' : 'es'}`); }
+              }
+              if (d.stacksJson) {
+                try { localStorage.setItem('livelogger_stacks_v1', d.stacksJson); } catch {}
+              }
+            } else if (doc.id === 'rotations') {
+              if (d.formationSetsJson) {
+                const fs = JSON.parse(d.formationSetsJson);
+                if (fs && typeof fs === 'object') {
+                  state.formationSets = fs;
+                  if (d.activeFormationId && state.formationSets[d.activeFormationId]) state.activeFormationId = d.activeFormationId;
+                  if (d.formationsJson) state.formations = JSON.parse(d.formationsJson);
+                  if (d.blockersJson) state.blockers = JSON.parse(d.blockersJson);
+                  if (typeof editorSavedSnapshots === 'object') Object.keys(editorSavedSnapshots).forEach(k => delete editorSavedSnapshots[k]);
+                  restored.push(`${Object.keys(fs).length} rotation set(s)`);
+                }
+              }
+            } else if (doc.id === 'rosters') {
+              if (d.savedRostersJson) {
+                const rs = JSON.parse(d.savedRostersJson);
+                if (rs && typeof rs === 'object') {
+                  state.savedRosters = rs;
+                  if (d.activeRosterId && state.savedRosters[d.activeRosterId]) state.activeRosterId = d.activeRosterId;
+                  if (d.rosterJson) state.roster = JSON.parse(d.rosterJson);
+                  restored.push(`${Object.keys(rs).length} roster(s)`);
+                }
+              }
+            }
+          });
+          if (!restored.length) { showToast('Cloud backup had no valid data'); return; }
+          savePersistent();
+          try { localStorage.setItem(FB_LAST_SYNC_KEY, new Date().toISOString()); } catch {}
+          updateFbUI();
+          refreshBackupModalUI();
+          if (typeof renderFormationList === 'function') renderFormationList();
+          if (typeof renderRosterList === 'function') renderRosterList();
+          if (typeof renderRecords === 'function') renderRecords();
+          showToast(`Restored: ${restored.join(', ')}`);
+        } catch (err) {
+          console.error('Firebase pull error:', err);
+          showToast(friendlyFbError(err));
+        }
+      }
+
+      document.getElementById('fbSignInBtn')?.addEventListener('click', async () => {
+        if (!fbAuth) { setFbAuthErr('Firebase is offline or still loading.'); return; }
+        const email = (document.getElementById('fbEmailInput')?.value || '').trim();
+        const pass = document.getElementById('fbPasswordInput')?.value || '';
+        if (!email || !pass) { setFbAuthErr('Enter both email and password.'); return; }
+        setFbAuthErr('');
+        try {
+          await fbAuth.signInWithEmailAndPassword(email, pass);
+          showToast('Signed in to Cloud');
+        } catch (err) { setFbAuthErr(friendlyFbError(err)); }
+      });
+
+      document.getElementById('fbSignUpBtn')?.addEventListener('click', async () => {
+        if (!fbAuth) { setFbAuthErr('Firebase is offline or still loading.'); return; }
+        const email = (document.getElementById('fbEmailInput')?.value || '').trim();
+        const pass = document.getElementById('fbPasswordInput')?.value || '';
+        if (!email || pass.length < 6) { setFbAuthErr('Enter a valid email and 6+ character password.'); return; }
+        setFbAuthErr('');
+        try {
+          await fbAuth.createUserWithEmailAndPassword(email, pass);
+          showToast('Cloud account created');
+        } catch (err) { setFbAuthErr(friendlyFbError(err)); }
+      });
+
+      document.getElementById('fbGoogleBtn')?.addEventListener('click', async () => {
+        if (!fbAuth) { setFbAuthErr('Firebase is offline or still loading.'); return; }
+        setFbAuthErr('');
+        try {
+          const provider = new firebase.auth.GoogleAuthProvider();
+          await fbAuth.signInWithPopup(provider);
+          showToast('Signed in with Google');
+        } catch (err) { setFbAuthErr(friendlyFbError(err)); }
+      });
+
+      document.getElementById('fbSignOutBtn')?.addEventListener('click', async () => {
+        if (!fbAuth) return;
+        try {
+          await fbAuth.signOut();
+          showToast('Signed out');
+        } catch (err) { showToast(friendlyFbError(err)); }
+      });
+
+      document.getElementById('fbPushSelectedBtn')?.addEventListener('click', () => {
+        const keys = ['matches', 'rotations', 'rosters'].filter(k => bkSelection[k]);
+        fbPushCategories(keys);
+      });
+      document.getElementById('fbPushAllBtn')?.addEventListener('click', () => {
+        fbPushCategories(['matches', 'rotations', 'rosters']);
+      });
+      document.getElementById('fbPullBtn')?.addEventListener('click', fbPullFromCloud);
+
+      initFirebaseCloud();
+
     })();
   </script>
   <script>
@@ -14275,6 +14884,7 @@
         animateNumber,
         destroy: () => { while (cleanups.length) cleanups.pop()(); }
       };
+
     })();
   </script>
   <script>
